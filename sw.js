@@ -8,7 +8,7 @@
 //    diagnosticar. O cache do app existe como rede de segurança offline, não
 //    como fonte preferencial.
 
-const VERSAO = 'mycoin-v2';
+const VERSAO = 'mycoin-v3';
 const CACHE_APP = `${VERSAO}-app`;
 const PAGINA = '/index.html';
 
@@ -46,7 +46,12 @@ self.addEventListener('fetch', evento => {
 async function redePrimeiro(req) {
   const chave = req.mode === 'navigate' ? PAGINA : req;
   try {
-    const resposta = await fetch(req);
+    // 'no-cache' revalida com o servidor (ETag → 304, barato) em vez de aceitar a
+    // cópia do cache HTTP: sem isso o max-age devolvia JS velho mesmo "pela rede".
+    // Navegação não aceita RequestInit, por isso vai pela URL.
+    const resposta = req.mode === 'navigate'
+      ? await fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
+      : await fetch(req, { cache: 'no-cache' });
     if (resposta.ok) guardar(chave, resposta.clone());
     return resposta;
   } catch (e) {

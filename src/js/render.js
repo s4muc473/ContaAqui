@@ -17,6 +17,7 @@ import {
   renderMonthFluxChart,
   renderBalanceBarsChart,
   renderCategoriesChart,
+  renderCategoriesPie,
   renderReserveDetailChart,
 } from './charts.js';
 import { deleteCategory } from './actions.js';
@@ -307,6 +308,8 @@ export function renderSelectedMonthReport() {
         <button data-type="ENTRY" class="${ui.selectedCategoryType === 'ENTRY' ? 'active' : ''}"><i class="fas fa-arrow-down"></i> Entradas</button>
       </div>
       <div class="chart-box"><canvas id="categoriesChart"></canvas></div>
+      <div class="chart-box pie-box"><canvas id="categoriesPie" aria-label="Participação de cada categoria no total"></canvas></div>
+      <ol class="cat-ranking" id="catRanking" aria-label="Valores por categoria"></ol>
     </div>`;
 
   $('btn-edit-mes').addEventListener('click', () => openEditMesModal(monthData.name));
@@ -317,12 +320,14 @@ export function renderSelectedMonthReport() {
       container.querySelectorAll('#catTypeToggle button').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       renderCategoriesChart();
+      renderCategoriesPie();
     });
   });
 
   renderMonthFluxChart(monthData);
   renderBalanceBarsChart(data);
   renderCategoriesChart();
+  renderCategoriesPie();
 }
 
 function goalsBlockHtml(monthData) {

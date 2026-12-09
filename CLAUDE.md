@@ -32,11 +32,8 @@ Variáveis (as mesmas no `.env` local e no painel da Vercel): `MONGODB_URI`,
 `JWT_SECRET` (≥16 caracteres) e `MONGODB_DB` (opcional, padrão `mycoin`).
 **Nenhuma credencial entra no repositório** — o `.env` está no `.gitignore`.
 
-`?demo=1` não passa pelo servidor: carrega dados de exemplo e grava só no localStorage,
-numa chave separada. Serve para ver o app sem banco e sem login.
-
-`?demo=1` carrega dados de exemplo numa chave de localStorage separada
-(`financeiro_data_demo`), sem tocar nos dados reais (`financeiro_data`). Um selo no
+`?demo=1` carrega dados de exemplo sem passar pelo servidor nem pelo login,
+numa chave de localStorage separada (`financeiro_data_demo`), sem tocar nos dados reais (`financeiro_data`). Um selo no
 cabeçalho indica o modo e linka de volta.
 
 Não há lint nem suíte de testes. Validação é manual no navegador — e **sempre também em
@@ -168,9 +165,8 @@ O front não faz uma chamada por operação: `saveState()` agenda um PUT do stat
 `version`; se outro aparelho gravou no meio, o PUT volta 409 e o cliente recarrega do
 servidor em vez de sobrescrever.
 
-Na primeira carga, se o servidor ainda não tem nada e existe state no localStorage
-daquele aparelho, ele é enviado para o servidor — é a migração de quem já usava o app
-offline. A cópia local **não** é apagada, serve de rede de segurança.
+Servidor sem documento significa conta nova: o `loadState()` começa do
+`defaultState()` e **não** lê o localStorage (ver a regra acima).
 
 ### Cuidados na Vercel
 
@@ -209,6 +205,8 @@ Duas regras do service worker:
    offline. Cache-primeiro para o código do app já quebrou a produção: depois de um
    deploy, o primeiro acesso rodava o JavaScript antigo junto com o HTML novo, e só um
    segundo recarregamento corrigia. CDN é a exceção — versiona na URL, então vai de cache.
+   "Rede" precisa ser `fetch(..., { cache: 'no-cache' })`: um `fetch` simples passa pelo
+   cache HTTP e, com `max-age` no `express.static`, devolvia JS de até 1 h atrás.
 
 Ao mudar a estratégia de cache, suba o `VERSAO` em `sw.js` — o `activate` apaga os caches
 que não começam com a versão atual.

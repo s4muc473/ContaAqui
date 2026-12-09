@@ -42,7 +42,7 @@ const ARQUIVOS_PUBLICOS = new Set([
   '/android-chrome-512x512.png',
 ]);
 
-app.use('/src', express.static(path.join(__dirname, 'src'), { maxAge: '1h' }));
+app.use('/src', express.static(path.join(__dirname, 'src'), { maxAge: 0 }));
 
 app.get('*', (req, res) => {
   const alvo = ARQUIVOS_PUBLICOS.has(req.path) ? req.path : '/index.html';

@@ -1,4 +1,4 @@
-import { $, formatCurrency, isVisible } from './utils.js';
+import { $, formatCurrency, isVisible, readableInk, escapeHtml } from './utils.js';
 import { formatMonthLabel, formatMonthShort } from './cycle.js';
 import { ui } from './ui-state.js';
 import {
@@ -11,6 +11,29 @@ import {
 } from './selectors.js';
 
 const charts = {};
+
+// Cores por posição no ranking de categorias. As cores das próprias categorias
+// costumam ser parecidas (vários vermelhos), o que tornava barras e fatias
+// indistinguíveis. Matizes bem separados, todos com contraste sobre fundo claro.
+const PALETA_RANKING = [
+  '#2563eb', '#ea580c', '#16a34a', '#9333ea', '#0891b2',
+  '#db2777', '#ca8a04', '#475569', '#65a30d', '#b91c1c',
+];
+const MAX_FATIAS = PALETA_RANKING.length;
+
+// Até 10 categorias cada uma tem cor própria; da 10ª em diante viram "Outras".
+function rankingColorido(totals) {
+  let lista = totals;
+  if (totals.length > MAX_FATIAS) {
+    const resto = totals.slice(MAX_FATIAS - 1);
+    lista = [...totals.slice(0, MAX_FATIAS - 1), {
+      id: '__outras__',
+      name: `Outras (${resto.length})`,
+      total: resto.reduce((a, t) => a + t.total, 0),
+    }];
+  }
+  return lista.map((t, i) => ({ ...t, color: PALETA_RANKING[i] }));
+}
 const GRID = '#e1e7dd';
 const MONO = { size: 10, family: 'IBM Plex Mono' };
 
@@ -49,17 +72,53 @@ function hideEmpty(canvas) {
   box(canvas)?.querySelector('.chart-empty')?.remove();
 }
 
-function baseOptions({ legend = true, money = true } = {}) {
+// Escreve o valor na ponta de cada barra, para não depender de tooltip.
+// Plugin local (sem CDN extra): ligado por gráfico em options.plugins.valorNaBarra.
+const valorNaBarra = {
+  id: 'valorNaBarra',
+  afterDatasetsDraw(chart, _args, opts) {
+    if (!opts || !opts.format) return;
+    const { ctx } = chart;
+    const horizontal = chart.options.indexAxis === 'y';
+    ctx.save();
+    ctx.font = '600 11px "IBM Plex Mono", monospace';
+    ctx.fillStyle = getComputedStyle(chart.canvas).getPropertyValue('--ink').trim() || '#1a1f1a';
+    chart.data.datasets.forEach((ds, i) => {
+      chart.getDatasetMeta(i).data.forEach((bar, j) => {
+        const v = ds.data[j];
+        if (v == null) return;
+        const texto = opts.format(v);
+        if (horizontal) {
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(texto, bar.x + 6, bar.y);
+        } else {
+          ctx.textAlign = 'center';
+          ctx.textBaseline = v < 0 ? 'top' : 'bottom';
+          ctx.fillText(texto, bar.x, v < 0 ? bar.y + 4 : bar.y - 4);
+        }
+      });
+    });
+    ctx.restore();
+  },
+};
+
+// O eixo da busca precisa acompanhar o eixo das barras: o padrão do Chart.js é 'x'
+// mesmo em barra horizontal, e aí o toque numa linha abria o balão de outra.
+function baseOptions({ legend = true, money = true, horizontal = false } = {}) {
   return {
     responsive: true,
     maintainAspectRatio: false,
-    interaction: { mode: 'index', intersect: false },
+    interaction: { mode: 'index', intersect: false, axis: horizontal ? 'y' : 'x' },
     animation: { duration: 300 },
     plugins: {
       legend: legend
         ? { labels: { boxWidth: 12, boxHeight: 12, padding: 10, font: { size: 11, family: 'IBM Plex Sans' } } }
         : { display: false },
       tooltip: {
+        padding: 10,
+        titleFont: { size: 12, family: 'IBM Plex Sans' },
+        bodyFont: { size: 13, family: 'IBM Plex Mono', weight: '600' },
         callbacks: money
           ? { label: ctx => `${ctx.dataset.label}: ${formatCurrency(ctx.raw)}` }
           : {},
@@ -235,8 +294,11 @@ export function renderMonthFluxChart(monthData) {
       plugins: {
         legend: { display: false },
         tooltip: { callbacks: { label: ctx => formatCurrency(ctx.raw) } },
+        valorNaBarra: { format: v => formatCurrency(v) },
       },
+      layout: { padding: { top: 20 } },
     },
+    plugins: [valorNaBarra],
   });
 }
 
@@ -271,7 +333,9 @@ export function renderBalanceBarsChart(data) {
             label: ctx => 'Saldo: ' + (ctx.raw >= 0 ? '+' : '') + formatCurrency(ctx.raw),
           },
         },
+        valorNaBarra: data.length <= 6 ? { format: v => (v > 0 ? '+' : '') + shortCurrency(Math.round(v)) } : false,
       },
+      layout: { padding: { top: 18, bottom: 18 } },
       scales: {
         y: {
           grid: {
@@ -285,6 +349,7 @@ export function renderBalanceBarsChart(data) {
         x: { grid: { display: false }, border: { color: GRID }, ticks: { font: { size: 10 }, maxRotation: 0, autoSkipPadding: 8 } },
       },
     },
+    plugins: [valorNaBarra],
   });
 }
 
@@ -311,18 +376,20 @@ export function renderCategoriesChart() {
       datasets: [{
         label: isEntry ? 'Entradas' : 'Saídas',
         data: totals.map(t => t.total),
-        backgroundColor: totals.map(t => t.color),
+        backgroundColor: totals.map((_t, i) => PALETA_RANKING[Math.min(i, MAX_FATIAS - 1)]),
         borderRadius: 6,
         barPercentage: 0.7,
         categoryPercentage: 0.85,
       }],
     },
     options: {
-      ...baseOptions({ legend: false }),
+      ...baseOptions({ legend: false, horizontal }),
       indexAxis: horizontal ? 'y' : 'x',
+      layout: { padding: horizontal ? { right: 78 } : { top: 20 } },
       plugins: {
         legend: { display: false },
         tooltip: { callbacks: { label: ctx => (isEntry ? '+' : '−') + formatCurrency(ctx.raw) } },
+        valorNaBarra: { format: v => shortCurrency(Math.round(v)) },
       },
       scales: horizontal
         ? {
@@ -331,5 +398,90 @@ export function renderCategoriesChart() {
           }
         : baseOptions({ legend: false }).scales,
     },
+    plugins: [valorNaBarra],
+  });
+}
+
+// Escreve a porcentagem dentro da fatia; fatia pequena demais fica só na legenda.
+const percentualNaFatia = {
+  id: 'percentualNaFatia',
+  afterDatasetsDraw(chart) {
+    const { ctx } = chart;
+    const ds = chart.data.datasets[0];
+    const soma = ds.data.reduce((a, b) => a + b, 0);
+    if (!soma) return;
+    ctx.save();
+    ctx.font = '600 12px "IBM Plex Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    chart.getDatasetMeta(0).data.forEach((arc, i) => {
+      const pct = (ds.data[i] / soma) * 100;
+      if (pct < 6) return;
+      const { x, y } = arc.tooltipPosition();
+      ctx.fillStyle = readableInk(ds.backgroundColor[i]);
+      ctx.fillText(Math.round(pct) + '%', x, y);
+    });
+    ctx.restore();
+  },
+};
+
+export function renderCategoriesPie() {
+  const canvas = $('categoriesPie');
+  if (!canvas || !ui.selectedMonth) return;
+
+  const totals = rankingColorido(buildCategoryTotals(ui.selectedMonth, ui.selectedCategoryType));
+  const box_ = box(canvas);
+  const lista = $('catRanking');
+  if (!totals.length) {
+    destroyChart('categoriesPie');
+    box_.hidden = true;
+    if (lista) { lista.hidden = true; lista.innerHTML = ''; }
+    return;
+  }
+  box_.hidden = false;
+  hideEmpty(canvas);
+
+  const soma = totals.reduce((a, t) => a + t.total, 0);
+  const pct = v => (soma ? Math.round((v / soma) * 100) : 0) + '%';
+  const sinal = ui.selectedCategoryType === 'ENTRY' ? '+' : '−';
+
+  if (lista) {
+    lista.hidden = false;
+    lista.innerHTML = totals.map(t => `<li>
+      <span class="dot" style="background:${t.color}"></span>
+      <span class="name">${escapeHtml(t.name)}</span>
+      <span class="pct">${pct(t.total)}</span>
+      <span class="val">${sinal}${formatCurrency(t.total)}</span>
+    </li>`).join('');
+  }
+
+  destroyChart('categoriesPie');
+  charts['categoriesPie'] = new Chart(canvas.getContext('2d'), {
+    type: 'pie',
+    data: {
+      labels: totals.map(t => t.name),
+      datasets: [{
+        data: totals.map(t => t.total),
+        backgroundColor: totals.map(t => t.color),
+        borderColor: getComputedStyle(canvas).getPropertyValue('--sunk').trim() || '#f1f4ee',
+        borderWidth: 2,
+        hoverOffset: 8,
+      }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 300 },
+      layout: { padding: 8 },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          padding: 10,
+          bodyFont: { size: 13, family: 'IBM Plex Mono', weight: '600' },
+          callbacks: { label: ctx => `${ctx.label}: ${sinal}${formatCurrency(ctx.raw)} (${pct(ctx.raw)})` },
+        },
+      },
+    },
+    plugins: [percentualNaFatia],
   });
 }
