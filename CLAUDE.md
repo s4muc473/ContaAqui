@@ -110,7 +110,8 @@ src/js/           módulos ES, carregados por src/js/main.js
 | `selectors.js` | derivações do state (agregados por ciclo, por categoria, progresso de meta) |
 | `ui-state.js` | seleções de interface (mês, reserva aberta, item em edição) |
 | `actions.js` | **todas** as mutações de dinheiro |
-| `charts.js` | tudo que fala com Chart.js |
+| `charts.js` | tudo que fala com Chart.js, e a montagem dos dados dos mapas de blocos |
+| `treemap.js` | o mapa de blocos (HTML puro, sem Chart.js) |
 | `dropdown.js` | o select customizado (nenhum `<select>` nativo na interface) |
 | `nav.js` | troca de tela (`showTab`) e os hooks por aba |
 | `render.js` | DOM a partir do state |

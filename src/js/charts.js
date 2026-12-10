@@ -1,4 +1,5 @@
-import { $, formatCurrency, isVisible, readableInk, escapeHtml } from './utils.js';
+import { $, formatCurrency, isVisible, escapeHtml } from './utils.js';
+import { renderTreemap } from './treemap.js';
 import { formatMonthLabel, formatMonthShort } from './cycle.js';
 import { ui } from './ui-state.js';
 import {
@@ -273,33 +274,12 @@ export function renderReserveDetailChart(reserveId) {
 }
 
 export function renderMonthFluxChart(monthData) {
-  const canvas = $('monthFluxChart');
-  if (!canvas) return;
-  hideEmpty(canvas);
-  destroyChart('monthFluxChart');
-  charts['monthFluxChart'] = new Chart(canvas.getContext('2d'), {
-    type: 'bar',
-    data: {
-      labels: ['Entradas', 'Saídas'],
-      datasets: [{
-        label: 'Fluxo',
-        data: [monthData.entradas, monthData.gastos],
-        backgroundColor: ['#16a34a', '#dc2626'],
-        borderRadius: 8,
-        barPercentage: 0.55,
-      }],
-    },
-    options: {
-      ...baseOptions({ legend: false }),
-      plugins: {
-        legend: { display: false },
-        tooltip: { callbacks: { label: ctx => formatCurrency(ctx.raw) } },
-        valorNaBarra: { format: v => formatCurrency(v) },
-      },
-      layout: { padding: { top: 20 } },
-    },
-    plugins: [valorNaBarra],
-  });
+  const el = $('monthFluxMap');
+  if (!el) return;
+  renderTreemap(el, [
+    { nome: 'Entradas', valor: monthData.entradas, cor: '#16a34a', texto: formatCurrency(monthData.entradas) },
+    { nome: 'Saídas', valor: monthData.gastos, cor: '#dc2626', texto: formatCurrency(monthData.gastos) },
+  ]);
 }
 
 export function renderBalanceBarsChart(data) {
@@ -353,93 +333,19 @@ export function renderBalanceBarsChart(data) {
   });
 }
 
-export function renderCategoriesChart() {
-  const canvas = $('categoriesChart');
-  if (!canvas || !ui.selectedMonth) return;
-
-  const totals = buildCategoryTotals(ui.selectedMonth, ui.selectedCategoryType);
-  const isEntry = ui.selectedCategoryType === 'ENTRY';
-  if (!totals.length) {
-    showEmpty(canvas, `Nenhuma ${isEntry ? 'entrada' : 'saída'} categorizada neste mês.`);
-    return;
-  }
-  hideEmpty(canvas);
-
-  const horizontal = totals.length > 4;
-  box(canvas).style.height = horizontal ? Math.min(430, 70 + totals.length * 40) + 'px' : '';
-
-  destroyChart('categoriesChart');
-  charts['categoriesChart'] = new Chart(canvas.getContext('2d'), {
-    type: 'bar',
-    data: {
-      labels: totals.map(t => t.name),
-      datasets: [{
-        label: isEntry ? 'Entradas' : 'Saídas',
-        data: totals.map(t => t.total),
-        backgroundColor: totals.map((_t, i) => PALETA_RANKING[Math.min(i, MAX_FATIAS - 1)]),
-        borderRadius: 6,
-        barPercentage: 0.7,
-        categoryPercentage: 0.85,
-      }],
-    },
-    options: {
-      ...baseOptions({ legend: false, horizontal }),
-      indexAxis: horizontal ? 'y' : 'x',
-      layout: { padding: horizontal ? { right: 78 } : { top: 20 } },
-      plugins: {
-        legend: { display: false },
-        tooltip: { callbacks: { label: ctx => (isEntry ? '+' : '−') + formatCurrency(ctx.raw) } },
-        valorNaBarra: { format: v => shortCurrency(Math.round(v)) },
-      },
-      scales: horizontal
-        ? {
-            x: { beginAtZero: true, grid: { color: GRID, drawTicks: false }, border: { display: false }, ticks: { font: MONO, maxTicksLimit: 4, callback: shortCurrency } },
-            y: { grid: { display: false }, border: { color: GRID }, ticks: { font: { size: 11, weight: '600' } } },
-          }
-        : baseOptions({ legend: false }).scales,
-    },
-    plugins: [valorNaBarra],
-  });
-}
-
-// Escreve a porcentagem dentro da fatia; fatia pequena demais fica só na legenda.
-const percentualNaFatia = {
-  id: 'percentualNaFatia',
-  afterDatasetsDraw(chart) {
-    const { ctx } = chart;
-    const ds = chart.data.datasets[0];
-    const soma = ds.data.reduce((a, b) => a + b, 0);
-    if (!soma) return;
-    ctx.save();
-    ctx.font = '600 12px "IBM Plex Mono", monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    chart.getDatasetMeta(0).data.forEach((arc, i) => {
-      const pct = (ds.data[i] / soma) * 100;
-      if (pct < 6) return;
-      const { x, y } = arc.tooltipPosition();
-      ctx.fillStyle = readableInk(ds.backgroundColor[i]);
-      ctx.fillText(Math.round(pct) + '%', x, y);
-    });
-    ctx.restore();
-  },
-};
-
-export function renderCategoriesPie() {
-  const canvas = $('categoriesPie');
-  if (!canvas || !ui.selectedMonth) return;
+export function renderCategoriesMap() {
+  const el = $('categoriesMap');
+  if (!el || !ui.selectedMonth) return;
 
   const totals = rankingColorido(buildCategoryTotals(ui.selectedMonth, ui.selectedCategoryType));
-  const box_ = box(canvas);
   const lista = $('catRanking');
   if (!totals.length) {
-    destroyChart('categoriesPie');
-    box_.hidden = true;
+    el.hidden = true;
+    el.innerHTML = '';
     if (lista) { lista.hidden = true; lista.innerHTML = ''; }
     return;
   }
-  box_.hidden = false;
-  hideEmpty(canvas);
+  el.hidden = false;
 
   const soma = totals.reduce((a, t) => a + t.total, 0);
   const pct = v => (soma ? Math.round((v / soma) * 100) : 0) + '%';
@@ -455,33 +361,7 @@ export function renderCategoriesPie() {
     </li>`).join('');
   }
 
-  destroyChart('categoriesPie');
-  charts['categoriesPie'] = new Chart(canvas.getContext('2d'), {
-    type: 'pie',
-    data: {
-      labels: totals.map(t => t.name),
-      datasets: [{
-        data: totals.map(t => t.total),
-        backgroundColor: totals.map(t => t.color),
-        borderColor: getComputedStyle(canvas).getPropertyValue('--sunk').trim() || '#f1f4ee',
-        borderWidth: 2,
-        hoverOffset: 8,
-      }],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      animation: { duration: 300 },
-      layout: { padding: 8 },
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          padding: 10,
-          bodyFont: { size: 13, family: 'IBM Plex Mono', weight: '600' },
-          callbacks: { label: ctx => `${ctx.label}: ${sinal}${formatCurrency(ctx.raw)} (${pct(ctx.raw)})` },
-        },
-      },
-    },
-    plugins: [percentualNaFatia],
-  });
+  renderTreemap(el, totals.map(t => ({
+    nome: t.name, valor: t.total, cor: t.color, texto: sinal + formatCurrency(t.total),
+  })));
 }

@@ -16,8 +16,7 @@ import {
   renderAllCharts,
   renderMonthFluxChart,
   renderBalanceBarsChart,
-  renderCategoriesChart,
-  renderCategoriesPie,
+  renderCategoriesMap,
   renderReserveDetailChart,
 } from './charts.js';
 import { deleteCategory } from './actions.js';
@@ -290,7 +289,7 @@ export function renderSelectedMonthReport() {
           <span class="out"><i class="fas fa-arrow-up"></i> ${formatCurrency(monthData.gastos)}</span>
         </div>
       </div>
-      <div class="chart-box"><canvas id="monthFluxChart"></canvas></div>
+      <div class="treemap" id="monthFluxMap" role="list" aria-label="Entradas e saídas do mês"></div>
       ${monthData.economia > 0 ? `<div class="month-economy-badge"><i class="fas fa-piggy-bank"></i> Guardado no ciclo: ${formatCurrency(monthData.economia)}</div>` : ''}
       <button class="mk-btn block sm" id="btn-edit-mes" style="margin-top:12px">
         <i class="fas fa-pen"></i> Editar entradas e saídas do mês
@@ -307,8 +306,7 @@ export function renderSelectedMonthReport() {
         <button data-type="EXPENSE" class="${ui.selectedCategoryType === 'EXPENSE' ? 'active' : ''}"><i class="fas fa-arrow-up"></i> Saídas</button>
         <button data-type="ENTRY" class="${ui.selectedCategoryType === 'ENTRY' ? 'active' : ''}"><i class="fas fa-arrow-down"></i> Entradas</button>
       </div>
-      <div class="chart-box"><canvas id="categoriesChart"></canvas></div>
-      <div class="chart-box pie-box"><canvas id="categoriesPie" aria-label="Participação de cada categoria no total"></canvas></div>
+      <div class="treemap" id="categoriesMap" role="list" aria-label="Participação de cada categoria no total"></div>
       <ol class="cat-ranking" id="catRanking" aria-label="Valores por categoria"></ol>
     </div>`;
 
@@ -319,15 +317,13 @@ export function renderSelectedMonthReport() {
       ui.selectedCategoryType = btn.dataset.type;
       container.querySelectorAll('#catTypeToggle button').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      renderCategoriesChart();
-      renderCategoriesPie();
+      renderCategoriesMap();
     });
   });
 
   renderMonthFluxChart(monthData);
   renderBalanceBarsChart(data);
-  renderCategoriesChart();
-  renderCategoriesPie();
+  renderCategoriesMap();
 }
 
 function goalsBlockHtml(monthData) {
