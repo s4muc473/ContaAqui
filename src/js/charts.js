@@ -7,6 +7,7 @@ import {
   buildGoalsAggregateByCycle,
   buildReserveBalanceByCycle,
   buildCategoryTotals,
+  buildCategorySeries,
   buildFlowSeries,
   buildReserveFlowSeries,
 } from './selectors.js';
@@ -29,6 +30,7 @@ function rankingColorido(totals) {
     const resto = totals.slice(MAX_FATIAS - 1);
     lista = [...totals.slice(0, MAX_FATIAS - 1), {
       id: '__outras__',
+      ids: resto.map(t => t.id),
       name: `Outras (${resto.length})`,
       total: resto.reduce((a, t) => a + t.total, 0),
     }];
@@ -273,13 +275,13 @@ export function renderReserveDetailChart(reserveId) {
   lineChart(canvas, serie.map(s => formatMonthShort(s.name)), datasets);
 }
 
-export function renderMonthFluxChart(monthData) {
+export function renderMonthFluxChart(monthData, aoEscolher) {
   const el = $('monthFluxMap');
   if (!el) return;
   renderTreemap(el, [
-    { nome: 'Entradas', valor: monthData.entradas, cor: '#16a34a', texto: formatCurrency(monthData.entradas) },
-    { nome: 'Saídas', valor: monthData.gastos, cor: '#dc2626', texto: formatCurrency(monthData.gastos) },
-  ]);
+    { id: 'ENTRY', nome: 'Entradas', valor: monthData.entradas, cor: '#16a34a', texto: formatCurrency(monthData.entradas) },
+    { id: 'EXPENSE', nome: 'Saídas', valor: monthData.gastos, cor: '#dc2626', texto: formatCurrency(monthData.gastos) },
+  ], { aoEscolher });
 }
 
 export function renderBalanceBarsChart(data) {
@@ -333,35 +335,130 @@ export function renderBalanceBarsChart(data) {
   });
 }
 
+// Valor de ui.categoriaAberta que mostra a soma do tipo, e não uma categoria.
+export const TOTAL_DO_TIPO = '__total__';
+
+// Mapa de categorias e, abaixo dele, o ranking ou a evolução do bloco escolhido.
 export function renderCategoriesMap() {
   const el = $('categoriesMap');
-  if (!el || !ui.selectedMonth) return;
-
-  const totals = rankingColorido(buildCategoryTotals(ui.selectedMonth, ui.selectedCategoryType));
   const lista = $('catRanking');
-  if (!totals.length) {
-    el.hidden = true;
-    el.innerHTML = '';
-    if (lista) { lista.hidden = true; lista.innerHTML = ''; }
-    return;
-  }
-  el.hidden = false;
+  const painel = $('catEvolucao');
+  if (!el || !lista || !painel || !ui.selectedMonth) return;
 
+  const isEntry = ui.selectedCategoryType === 'ENTRY';
+  const totals = rankingColorido(buildCategoryTotals(ui.selectedMonth, ui.selectedCategoryType));
   const soma = totals.reduce((a, t) => a + t.total, 0);
   const pct = v => (soma ? Math.round((v / soma) * 100) : 0) + '%';
-  const sinal = ui.selectedCategoryType === 'ENTRY' ? '+' : '−';
+  const sinal = isEntry ? '+' : '−';
 
-  if (lista) {
-    lista.hidden = false;
-    lista.innerHTML = totals.map(t => `<li>
+  const aberta = ui.categoriaAberta === TOTAL_DO_TIPO
+    ? { id: TOTAL_DO_TIPO, name: isEntry ? 'Todas as entradas' : 'Todas as saídas', color: isEntry ? '#16a34a' : '#dc2626' }
+    : totals.find(t => t.id === ui.categoriaAberta) || null;
+  // Trocou para um mês sem essa categoria: volta ao ranking.
+  if (!aberta) ui.categoriaAberta = null;
+
+  el.hidden = !totals.length;
+  if (totals.length) {
+    renderTreemap(el, totals.map(t => ({
+      id: t.id, nome: t.name, valor: t.total, cor: t.color, texto: sinal + formatCurrency(t.total),
+    })), {
+      ativo: ui.categoriaAberta,
+      aoEscolher: id => (id === ui.categoriaAberta ? fecharEvolucao() : abrirEvolucao(id)),
+    });
+  } else {
+    el.innerHTML = '';
+  }
+
+  lista.hidden = !!aberta || !totals.length;
+  lista.innerHTML = totals.map(t => `<li>
+    <button type="button" data-categoria="${escapeHtml(t.id)}">
       <span class="dot" style="background:${t.color}"></span>
       <span class="name">${escapeHtml(t.name)}</span>
       <span class="pct">${pct(t.total)}</span>
       <span class="val">${sinal}${formatCurrency(t.total)}</span>
-    </li>`).join('');
-  }
+      <i class="fas fa-chevron-right" aria-hidden="true"></i>
+    </button>
+  </li>`).join('');
+  lista.querySelectorAll('[data-categoria]').forEach(btn => {
+    btn.addEventListener('click', () => abrirEvolucao(btn.dataset.categoria));
+  });
 
-  renderTreemap(el, totals.map(t => ({
-    nome: t.name, valor: t.total, cor: t.color, texto: sinal + formatCurrency(t.total),
-  })));
+  renderEvolucao(painel, aberta);
+}
+
+export function abrirEvolucao(id) {
+  ui.categoriaAberta = id;
+  renderCategoriesMap();
+  const painel = $('catEvolucao');
+  painel.querySelector('.evolucao-voltar')?.focus({ preventScroll: true });
+  const suave = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  painel.scrollIntoView({ block: 'nearest', behavior: suave ? 'smooth' : 'auto' });
+}
+
+function fecharEvolucao() {
+  const id = ui.categoriaAberta;
+  ui.categoriaAberta = null;
+  renderCategoriesMap();
+  // O botão que tinha o foco sumiu: devolve para a linha da categoria.
+  [...document.querySelectorAll('#catRanking [data-categoria]')]
+    .find(b => b.dataset.categoria === id)?.focus({ preventScroll: true });
+}
+
+function renderEvolucao(painel, aberta) {
+  destroyChart('categoriaChart');
+  painel.hidden = !aberta;
+  if (!aberta) { painel.innerHTML = ''; return; }
+
+  const tipo = ui.selectedCategoryType;
+  // O total sai de buildMonthlyData para bater com os cards, que contam resgates
+  // de reserva como entrada.
+  const serie = aberta.id === TOTAL_DO_TIPO
+    ? buildMonthlyData().map(c => ({ name: c.name, total: tipo === 'ENTRY' ? c.entradas : c.gastos }))
+    : buildCategorySeries(aberta.ids || [aberta.id], tipo);
+
+  const doMes = serie.find(s => s.name === ui.selectedMonth)?.total || 0;
+  const media = serie.reduce((a, s) => a + s.total, 0) / serie.length;
+  const maior = serie.reduce((a, s) => (s.total > a.total ? s : a));
+
+  painel.innerHTML = `
+    <button type="button" class="evolucao-voltar"><i class="fas fa-arrow-left" aria-hidden="true"></i> Voltar ao ranking</button>
+    <h5><span class="dot" style="background:${aberta.color}"></span><span class="name">${escapeHtml(aberta.name)}</span></h5>
+    <dl>
+      <div><dt>${formatMonthShort(ui.selectedMonth)}</dt><dd>${formatCurrency(doMes)}</dd></div>
+      <div><dt>Média por mês</dt><dd>${formatCurrency(media)}</dd></div>
+      <div><dt>Maior mês (${formatMonthShort(maior.name)})</dt><dd>${formatCurrency(maior.total)}</dd></div>
+    </dl>
+    <div class="chart-box"><canvas id="categoriaChart" role="img"></canvas></div>`;
+  painel.querySelector('.evolucao-voltar').addEventListener('click', fecharEvolucao);
+
+  const canvas = $('categoriaChart');
+  canvas.setAttribute('aria-label', `Evolução mensal de ${aberta.name}: `
+    + serie.map(s => `${formatMonthShort(s.name)} ${formatCurrency(s.total)}`).join(', '));
+
+  const opcoes = baseOptions({ legend: false });
+  opcoes.layout = { padding: { top: 20 } };
+  opcoes.plugins.tooltip.callbacks = {
+    title: itens => formatMonthLabel(serie[itens[0].dataIndex].name),
+    label: ctx => formatCurrency(ctx.raw),
+  };
+  opcoes.plugins.valorNaBarra = serie.length <= 6 ? { format: v => shortCurrency(Math.round(v)) } : false;
+
+  charts['categoriaChart'] = new Chart(canvas.getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: serie.map(s => formatMonthShort(s.name)),
+      datasets: [{
+        label: aberta.name,
+        data: serie.map(s => s.total),
+        // Cor cheia no mês selecionado; os outros ficam mais claros.
+        backgroundColor: serie.map(s => aberta.color + (s.name === ui.selectedMonth ? '' : '73')),
+        borderRadius: 6,
+        barPercentage: 0.7,
+        categoryPercentage: 0.85,
+        maxBarThickness: 56,
+      }],
+    },
+    options: opcoes,
+    plugins: [valorNaBarra],
+  });
 }

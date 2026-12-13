@@ -17,6 +17,8 @@ import {
   renderMonthFluxChart,
   renderBalanceBarsChart,
   renderCategoriesMap,
+  abrirEvolucao,
+  TOTAL_DO_TIPO,
   renderReserveDetailChart,
 } from './charts.js';
 import { deleteCategory } from './actions.js';
@@ -308,20 +310,29 @@ export function renderSelectedMonthReport() {
       </div>
       <div class="treemap" id="categoriesMap" role="list" aria-label="Participação de cada categoria no total"></div>
       <ol class="cat-ranking" id="catRanking" aria-label="Valores por categoria"></ol>
+      <section class="cat-evolucao" id="catEvolucao" aria-label="Evolução mensal" hidden></section>
     </div>`;
 
   $('btn-edit-mes').addEventListener('click', () => openEditMesModal(monthData.name));
 
-  container.querySelectorAll('#catTypeToggle button').forEach(btn => {
+  const botoesTipo = container.querySelectorAll('#catTypeToggle button');
+  const escolherTipo = tipo => {
+    ui.selectedCategoryType = tipo;
+    ui.categoriaAberta = null;
+    botoesTipo.forEach(b => b.classList.toggle('active', b.dataset.type === tipo));
+  };
+  botoesTipo.forEach(btn => {
     btn.addEventListener('click', () => {
-      ui.selectedCategoryType = btn.dataset.type;
-      container.querySelectorAll('#catTypeToggle button').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
+      escolherTipo(btn.dataset.type);
       renderCategoriesMap();
     });
   });
 
-  renderMonthFluxChart(monthData);
+  // Entradas ou Saídas no mapa do mês abre a evolução do total daquele tipo.
+  renderMonthFluxChart(monthData, tipo => {
+    escolherTipo(tipo);
+    abrirEvolucao(TOTAL_DO_TIPO);
+  });
   renderBalanceBarsChart(data);
   renderCategoriesMap();
 }

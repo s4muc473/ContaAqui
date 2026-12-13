@@ -114,6 +114,18 @@ export function buildCategoryTotals(monthKey, type) {
   }).sort((a, b) => b.total - a.total);
 }
 
+// Total das categorias pedidas em cada ciclo com movimento. Aqui zero é zero mesmo:
+// o ciclo existiu e nada foi lançado nelas.
+export function buildCategorySeries(ids, type) {
+  const porCiclo = {};
+  state.transactions.forEach(t => {
+    if (t.type !== type || !ids.includes(t.categoryId || '__none__')) return;
+    const ciclo = getFinancialCycle(new Date(t.date));
+    porCiclo[ciclo] = (porCiclo[ciclo] || 0) + t.amount;
+  });
+  return buildMonthlyData().map(c => ({ name: c.name, total: porCiclo[c.name] || 0 }));
+}
+
 function projecaoDoCiclo(chave) {
   return state.projecoes?.ciclos?.[chave] || null;
 }

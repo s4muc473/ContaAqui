@@ -1,6 +1,7 @@
 export const ui = {
   selectedMonth: '',
   selectedCategoryType: 'EXPENSE',
+  categoriaAberta: null,
   mesAddTipo: 'ENTRY',
   moneyType: 'ENTRY',
   moveDirection: 'save',

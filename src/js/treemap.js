@@ -22,8 +22,8 @@ function repartir(itens, x, y, w, h) {
     : [...repartir(a, x, y, w, h * parte), ...repartir(b, x, y + h * parte, w, h * (1 - parte))];
 }
 
-// itens: [{ nome, valor, cor, texto }]
-export function renderTreemap(el, itens) {
+// itens: [{ id, nome, valor, cor, texto }]. Tocar num bloco chama aoEscolher(id).
+export function renderTreemap(el, itens, { ativo = null, aoEscolher }) {
   const validos = itens.filter(i => i.valor > 0).sort((a, b) => b.valor - a.valor);
   if (!validos.length) {
     el.innerHTML = '<div class="chart-empty">Sem valores neste mês.</div>';
@@ -35,13 +35,17 @@ export function renderTreemap(el, itens) {
   el.innerHTML = repartir(validos, 0, 0, largura, altura).map(b => {
     const pct = Math.round((b.valor / soma) * 100) + '%';
     const rotulo = escapeHtml(`${b.nome}: ${b.texto} (${pct})`);
-    return `<div class="treemap-bloco" role="listitem" title="${rotulo}" aria-label="${rotulo}"
+    return `<div class="treemap-bloco" role="listitem"
       style="left:${(b.x / largura) * 100}%;top:${(b.y / altura) * 100}%;width:${(b.w / largura) * 100}%;height:${(b.h / altura) * 100}%">
-      <div class="treemap-cor" style="background:${b.cor};color:${readableInk(b.cor)}">
+      <button type="button" class="treemap-cor" data-bloco="${escapeHtml(b.id)}" aria-pressed="${b.id === ativo}"
+        title="${rotulo}" aria-label="${rotulo}. Ver evolução mensal" style="background:${b.cor};color:${readableInk(b.cor)}">
         <span class="nome">${escapeHtml(b.nome)}</span>
         <span class="valor">${escapeHtml(b.texto)}</span>
         <span class="pct">${pct}</span>
-      </div>
+      </button>
     </div>`;
   }).join('');
+  el.querySelectorAll('[data-bloco]').forEach(btn => {
+    btn.addEventListener('click', () => aoEscolher(btn.dataset.bloco));
+  });
 }
