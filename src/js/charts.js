@@ -106,6 +106,55 @@ const valorNaBarra = {
   },
 };
 
+// Variação inteira em relação ao mês anterior. Sem base (mês anterior zerado) não
+// existe porcentagem, e a que arredonda para zero não é subida nem descida.
+function variacao(atual, anterior) {
+  if (!anterior) return null;
+  return Math.round(((atual - anterior) / anterior) * 100) || null;
+}
+
+function textoVariacao(v) {
+  return (v > 0 ? '+' : '−') + Math.abs(v).toLocaleString('pt-BR') + '%';
+}
+
+// Gastar mais é ruim e receber mais é bom: a cor segue o efeito, não o sentido.
+function corVariacao(v, tipo) {
+  return (v > 0) === (tipo === 'ENTRY') ? '#15803d' : '#dc2626';
+}
+
+// Escreve a variação acima de cada barra. Começa pelo mês mais recente e pula o
+// rótulo que cairia sobre outro já escrito; o balão sempre tem o número.
+const variacaoNaBarra = {
+  id: 'variacaoNaBarra',
+  afterDatasetsDraw(chart, _args, opts) {
+    if (!opts || !opts.valores) return;
+    const { ctx } = chart;
+    const ocupados = [];
+    ctx.save();
+    ctx.font = '600 10px "IBM Plex Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.lineWidth = 3;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#ffffff';
+    const barras = chart.getDatasetMeta(0).data;
+    for (let i = barras.length - 1; i >= 0; i--) {
+      const v = opts.valores[i];
+      if (v === null) continue;
+      const texto = v > 999 ? '>999%' : textoVariacao(v);
+      const meia = ctx.measureText(texto).width / 2;
+      const x = Math.min(barras[i].x, chart.width - meia - 1);
+      const y = barras[i].y - opts.distancia;
+      if (ocupados.some(o => Math.abs(o.x - x) < o.meia + meia + 2 && Math.abs(o.y - y) < 12)) continue;
+      ocupados.push({ x, y, meia });
+      ctx.strokeText(texto, x, y);
+      ctx.fillStyle = corVariacao(v, opts.tipo);
+      ctx.fillText(texto, x, y);
+    }
+    ctx.restore();
+  },
+};
+
 // O eixo da busca precisa acompanhar o eixo das barras: o padrão do Chart.js é 'x'
 // mesmo em barra horizontal, e aí o toque numa linha abria o balão de outra.
 function baseOptions({ legend = true, money = true, horizontal = false } = {}) {
@@ -418,7 +467,9 @@ function renderEvolucao(painel, aberta) {
 
   const doMes = serie.find(s => s.name === ui.selectedMonth)?.total || 0;
   const media = serie.reduce((a, s) => a + s.total, 0) / serie.length;
-  const maior = serie.reduce((a, s) => (s.total > a.total ? s : a));
+  const variacoes = serie.map((s, i) => (i ? variacao(s.total, serie[i - 1].total) : null));
+  const iMes = serie.findIndex(s => s.name === ui.selectedMonth);
+  const varMes = variacoes[iMes] ?? null;
 
   painel.innerHTML = `
     <button type="button" class="evolucao-voltar"><i class="fas fa-arrow-left" aria-hidden="true"></i> Voltar ao ranking</button>
@@ -426,22 +477,29 @@ function renderEvolucao(painel, aberta) {
     <dl>
       <div><dt>${formatMonthShort(ui.selectedMonth)}</dt><dd>${formatCurrency(doMes)}</dd></div>
       <div><dt>Média por mês</dt><dd>${formatCurrency(media)}</dd></div>
-      <div><dt>Maior mês (${formatMonthShort(maior.name)})</dt><dd>${formatCurrency(maior.total)}</dd></div>
+      ${varMes !== null ? `<div><dt>Contra ${formatMonthShort(serie[iMes - 1].name)}</dt><dd style="color:${corVariacao(varMes, tipo)}">${textoVariacao(varMes)}</dd></div>` : ''}
     </dl>
     <div class="chart-box"><canvas id="categoriaChart" role="img"></canvas></div>`;
   painel.querySelector('.evolucao-voltar').addEventListener('click', fecharEvolucao);
 
   const canvas = $('categoriaChart');
   canvas.setAttribute('aria-label', `Evolução mensal de ${aberta.name}: `
-    + serie.map(s => `${formatMonthShort(s.name)} ${formatCurrency(s.total)}`).join(', '));
+    + serie.map((s, i) => `${formatMonthShort(s.name)} ${formatCurrency(s.total)}`
+      + (variacoes[i] !== null ? ` (${textoVariacao(variacoes[i])})` : '')).join(', '));
 
   const opcoes = baseOptions({ legend: false });
-  opcoes.layout = { padding: { top: 20 } };
+  const mostraValor = serie.length <= 6;
+  opcoes.layout = { padding: { top: mostraValor ? 34 : 20 } };
   opcoes.plugins.tooltip.callbacks = {
     title: itens => formatMonthLabel(serie[itens[0].dataIndex].name),
     label: ctx => formatCurrency(ctx.raw),
+    afterLabel: ctx => {
+      const v = variacoes[ctx.dataIndex];
+      return v === null ? '' : `${textoVariacao(v)} contra ${formatMonthShort(serie[ctx.dataIndex - 1].name)}`;
+    },
   };
-  opcoes.plugins.valorNaBarra = serie.length <= 6 ? { format: v => shortCurrency(Math.round(v)) } : false;
+  opcoes.plugins.variacaoNaBarra = { valores: variacoes, tipo, distancia: mostraValor ? 18 : 4 };
+  opcoes.plugins.valorNaBarra = mostraValor ? { format: v => shortCurrency(Math.round(v)) } : false;
 
   charts['categoriaChart'] = new Chart(canvas.getContext('2d'), {
     type: 'bar',
@@ -459,6 +517,6 @@ function renderEvolucao(painel, aberta) {
       }],
     },
     options: opcoes,
-    plugins: [valorNaBarra],
+    plugins: [valorNaBarra, variacaoNaBarra],
   });
 }
