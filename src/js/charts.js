@@ -477,7 +477,10 @@ function renderEvolucao(painel, aberta) {
   const serie = completa.slice(inicio, inicio + MESES_NA_EVOLUCAO);
 
   const doMes = serie.find(s => s.name === ui.selectedMonth)?.total || 0;
-  const media = serie.reduce((a, s) => a + s.total, 0) / serie.length;
+  // Só entram na média os meses com valor: mês em que a categoria nem era usada
+  // puxaria o número para baixo sem dizer nada.
+  const comValor = serie.filter(s => s.total > 0);
+  const media = comValor.length ? comValor.reduce((a, s) => a + s.total, 0) / comValor.length : 0;
   const varMes = completa[iSelecionado]?.variacao;
   const emAberto = ui.selectedMonth === cicloAtual();
 
@@ -486,7 +489,7 @@ function renderEvolucao(painel, aberta) {
     <h5><span class="dot" style="background:${aberta.color}"></span><span class="name">${escapeHtml(aberta.name)}</span></h5>
     <dl>
       <div><dt>${formatMonthShort(ui.selectedMonth)}</dt><dd>${formatCurrency(doMes)}</dd></div>
-      <div><dt>Média por mês</dt><dd>${formatCurrency(media)}</dd></div>
+      <div><dt>Média (${comValor.length} ${comValor.length === 1 ? 'mês' : 'meses'})</dt><dd>${formatCurrency(media)}</dd></div>
       ${varMes && !varMes.novo ? `<div><dt>Contra ${formatMonthShort(varMes.base)}${emAberto ? ' (mês em andamento)' : ''}</dt><dd style="color:${corVariacao(varMes, tipo)}">${textoVariacao(varMes)}</dd></div>` : ''}
     </dl>
     <div class="chart-box"><canvas id="categoriaChart" role="img"></canvas></div>`;
