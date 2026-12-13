@@ -1,6 +1,6 @@
 import { $, formatCurrency, isVisible, escapeHtml } from './utils.js';
 import { renderTreemap } from './treemap.js';
-import { formatMonthLabel, formatMonthShort } from './cycle.js';
+import { formatMonthLabel, formatMonthShort, cicloAtual } from './cycle.js';
 import { ui } from './ui-state.js';
 import {
   buildMonthlyData,
@@ -8,6 +8,7 @@ import {
   buildReserveBalanceByCycle,
   buildCategoryTotals,
   buildCategorySeries,
+  comVariacao,
   buildFlowSeries,
   buildReserveFlowSeries,
 } from './selectors.js';
@@ -106,28 +107,31 @@ const valorNaBarra = {
   },
 };
 
-// Variação inteira em relação ao mês anterior. Sem base (mês anterior zerado) não
-// existe porcentagem, e a que arredonda para zero não é subida nem descida.
-function variacao(atual, anterior) {
-  if (!anterior) return null;
-  return Math.round(((atual - anterior) / anterior) * 100) || null;
+// Acima de 999% a porcentagem deixa de ser legível: "75x" diz o mesmo melhor.
+function textoVariacao(v) {
+  if (v.novo) return 'novo';
+  if (v.pct > 999) return Math.round(v.vezes).toLocaleString('pt-BR') + 'x';
+  if (!v.pct) return '0%';
+  return (v.pct > 0 ? '+' : '−') + Math.abs(v.pct) + '%';
 }
 
-function textoVariacao(v) {
-  return (v > 0 ? '+' : '−') + Math.abs(v).toLocaleString('pt-BR') + '%';
+function descreverVariacao(v) {
+  if (v.novo) return 'Primeiro mês com valor';
+  return `${textoVariacao(v)}${v.pct > 999 ? ' o valor de' : ' contra'} ${formatMonthShort(v.base)}`;
 }
 
 // Gastar mais é ruim e receber mais é bom: a cor segue o efeito, não o sentido.
 function corVariacao(v, tipo) {
-  return (v > 0) === (tipo === 'ENTRY') ? '#15803d' : '#dc2626';
+  if (v.novo || !v.pct) return '#5e6b5c';
+  return (v.pct > 0) === (tipo === 'ENTRY') ? '#15803d' : '#dc2626';
 }
 
-// Escreve a variação acima de cada barra. Começa pelo mês mais recente e pula o
-// rótulo que cairia sobre outro já escrito; o balão sempre tem o número.
+// Escreve a variação acima de cada barra. Rótulo que cairia sobre outro sobe até
+// achar espaço, para nenhum mês ficar sem o número.
 const variacaoNaBarra = {
   id: 'variacaoNaBarra',
   afterDatasetsDraw(chart, _args, opts) {
-    if (!opts || !opts.valores) return;
+    if (!opts || !opts.serie) return;
     const { ctx } = chart;
     const ocupados = [];
     ctx.save();
@@ -137,20 +141,20 @@ const variacaoNaBarra = {
     ctx.lineWidth = 3;
     ctx.lineJoin = 'round';
     ctx.strokeStyle = '#ffffff';
-    const barras = chart.getDatasetMeta(0).data;
-    for (let i = barras.length - 1; i >= 0; i--) {
-      const v = opts.valores[i];
-      if (v === null) continue;
-      const texto = v > 999 ? '>999%' : textoVariacao(v);
+    chart.getDatasetMeta(0).data.forEach((barra, i) => {
+      const v = opts.serie[i].variacao;
+      if (!v) return;
+      const texto = textoVariacao(v);
       const meia = ctx.measureText(texto).width / 2;
-      const x = Math.min(barras[i].x, chart.width - meia - 1);
-      const y = barras[i].y - opts.distancia;
-      if (ocupados.some(o => Math.abs(o.x - x) < o.meia + meia + 2 && Math.abs(o.y - y) < 12)) continue;
+      const x = Math.min(barra.x, chart.width - meia - 1);
+      let y = barra.y - opts.distancia;
+      const bate = () => ocupados.some(o => Math.abs(o.x - x) < o.meia + meia + 2 && Math.abs(o.y - y) < 11);
+      while (bate() && y > 12) y -= 1;
       ocupados.push({ x, y, meia });
       ctx.strokeText(texto, x, y);
       ctx.fillStyle = corVariacao(v, opts.tipo);
       ctx.fillText(texto, x, y);
-    }
+    });
     ctx.restore();
   },
 };
@@ -386,6 +390,7 @@ export function renderBalanceBarsChart(data) {
 
 // Valor de ui.categoriaAberta que mostra a soma do tipo, e não uma categoria.
 export const TOTAL_DO_TIPO = '__total__';
+const MESES_NA_EVOLUCAO = 12;
 
 // Mapa de categorias e, abaixo dele, o ranking ou a evolução do bloco escolhido.
 export function renderCategoriesMap() {
@@ -461,15 +466,20 @@ function renderEvolucao(painel, aberta) {
   const tipo = ui.selectedCategoryType;
   // O total sai de buildMonthlyData para bater com os cards, que contam resgates
   // de reserva como entrada.
-  const serie = aberta.id === TOTAL_DO_TIPO
+  const completa = comVariacao(aberta.id === TOTAL_DO_TIPO
     ? buildMonthlyData().map(c => ({ name: c.name, total: tipo === 'ENTRY' ? c.entradas : c.gastos }))
-    : buildCategorySeries(aberta.ids || [aberta.id], tipo);
+    : buildCategorySeries(aberta.ids || [aberta.id], tipo));
+
+  // No máximo 12 meses, para os rótulos caberem no celular. A janela termina no mês
+  // mais recente, ou recua o bastante para incluir o mês selecionado.
+  const iSelecionado = completa.findIndex(s => s.name === ui.selectedMonth);
+  const inicio = Math.max(0, Math.min(completa.length - MESES_NA_EVOLUCAO, iSelecionado));
+  const serie = completa.slice(inicio, inicio + MESES_NA_EVOLUCAO);
 
   const doMes = serie.find(s => s.name === ui.selectedMonth)?.total || 0;
   const media = serie.reduce((a, s) => a + s.total, 0) / serie.length;
-  const variacoes = serie.map((s, i) => (i ? variacao(s.total, serie[i - 1].total) : null));
-  const iMes = serie.findIndex(s => s.name === ui.selectedMonth);
-  const varMes = variacoes[iMes] ?? null;
+  const varMes = completa[iSelecionado]?.variacao;
+  const emAberto = ui.selectedMonth === cicloAtual();
 
   painel.innerHTML = `
     <button type="button" class="evolucao-voltar"><i class="fas fa-arrow-left" aria-hidden="true"></i> Voltar ao ranking</button>
@@ -477,28 +487,28 @@ function renderEvolucao(painel, aberta) {
     <dl>
       <div><dt>${formatMonthShort(ui.selectedMonth)}</dt><dd>${formatCurrency(doMes)}</dd></div>
       <div><dt>Média por mês</dt><dd>${formatCurrency(media)}</dd></div>
-      ${varMes !== null ? `<div><dt>Contra ${formatMonthShort(serie[iMes - 1].name)}</dt><dd style="color:${corVariacao(varMes, tipo)}">${textoVariacao(varMes)}</dd></div>` : ''}
+      ${varMes && !varMes.novo ? `<div><dt>Contra ${formatMonthShort(varMes.base)}${emAberto ? ' (mês em andamento)' : ''}</dt><dd style="color:${corVariacao(varMes, tipo)}">${textoVariacao(varMes)}</dd></div>` : ''}
     </dl>
     <div class="chart-box"><canvas id="categoriaChart" role="img"></canvas></div>`;
   painel.querySelector('.evolucao-voltar').addEventListener('click', fecharEvolucao);
 
   const canvas = $('categoriaChart');
   canvas.setAttribute('aria-label', `Evolução mensal de ${aberta.name}: `
-    + serie.map((s, i) => `${formatMonthShort(s.name)} ${formatCurrency(s.total)}`
-      + (variacoes[i] !== null ? ` (${textoVariacao(variacoes[i])})` : '')).join(', '));
+    + serie.map(s => `${formatMonthShort(s.name)} ${formatCurrency(s.total)}`
+      + (s.variacao ? ` (${descreverVariacao(s.variacao)})` : '')).join(', '));
 
   const opcoes = baseOptions({ legend: false });
   const mostraValor = serie.length <= 6;
-  opcoes.layout = { padding: { top: mostraValor ? 34 : 20 } };
+  opcoes.layout = { padding: { top: mostraValor ? 36 : 28 } };
   opcoes.plugins.tooltip.callbacks = {
     title: itens => formatMonthLabel(serie[itens[0].dataIndex].name),
     label: ctx => formatCurrency(ctx.raw),
     afterLabel: ctx => {
-      const v = variacoes[ctx.dataIndex];
-      return v === null ? '' : `${textoVariacao(v)} contra ${formatMonthShort(serie[ctx.dataIndex - 1].name)}`;
+      const v = serie[ctx.dataIndex].variacao;
+      return v ? descreverVariacao(v) : '';
     },
   };
-  opcoes.plugins.variacaoNaBarra = { valores: variacoes, tipo, distancia: mostraValor ? 18 : 4 };
+  opcoes.plugins.variacaoNaBarra = { serie, tipo, distancia: mostraValor ? 18 : 4 };
   opcoes.plugins.valorNaBarra = mostraValor ? { format: v => shortCurrency(Math.round(v)) } : false;
 
   charts['categoriaChart'] = new Chart(canvas.getContext('2d'), {

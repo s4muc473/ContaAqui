@@ -1,5 +1,5 @@
 import { state } from './state.js';
-import { getFinancialCycle } from './cycle.js';
+import { getFinancialCycle, ciclosAPartirDe } from './cycle.js';
 
 export function getCategoryById(id) {
   return state.categories.find(c => c.id === id) || null;
@@ -124,6 +124,39 @@ export function buildCategorySeries(ids, type) {
     porCiclo[ciclo] = (porCiclo[ciclo] || 0) + t.amount;
   });
   return buildMonthlyData().map(c => ({ name: c.name, total: porCiclo[c.name] || 0 }));
+}
+
+// Prepara uma série [{ name, total }] para o gráfico de evolução: inclui como zero os
+// meses sem movimento nenhum e calcula a variação de cada mês.
+//
+// A base é o último mês que teve valor, não o mês vizinho: contra um mês zerado não
+// existe porcentagem, e gasto que não é mensal ficaria quase sempre sem comparação.
+// variacao: null (nada a comparar), { novo: true } no primeiro valor, ou { pct, vezes, base }.
+export function comVariacao(serie) {
+  if (!serie.length) return [];
+  const totais = Object.fromEntries(serie.map(s => [s.name, s.total]));
+  const indice = chave => { const [a, m] = chave.split('-').map(Number); return a * 12 + m; };
+  const primeiro = serie[0].name;
+  const quantidade = indice(serie[serie.length - 1].name) - indice(primeiro) + 1;
+
+  let base = null;
+  let zerado = false;
+  return ciclosAPartirDe(primeiro, quantidade).map(name => {
+    const total = totais[name] || 0;
+    let variacao = null;
+    if (total > 0) {
+      variacao = base
+        ? { pct: Math.round(((total - base.total) / base.total) * 100), vezes: total / base.total, base: base.name }
+        : { novo: true };
+      base = { name, total };
+      zerado = false;
+    } else if (base && !zerado) {
+      // A queda a zero aparece uma vez; os meses zerados seguintes não mudaram nada.
+      variacao = { pct: -100, vezes: 0, base: base.name };
+      zerado = true;
+    }
+    return { name, total, variacao };
+  });
 }
 
 function projecaoDoCiclo(chave) {
