@@ -39,8 +39,8 @@ cabeçalho indica o modo e linka de volta.
 Não há lint nem suíte de testes. Validação é manual no navegador — e **sempre também em
 largura de celular**, já que o layout é mobile-first (`#app` com `max-width:600px`). A
 partir de 1024px, `desktop.css` faz o app ocupar a tela toda, com o menu fixo à esquerda
-(`position:fixed`) e um conteúdo por linha; só o Início vira grade (quatro números, ações,
-gráfico). O HTML segue a ordem do celular, e o desktop reposiciona: confira as duas larguras.
+(`position:fixed`) e um conteúdo por linha, na largura toda; no Início, conta, total
+guardado e ações ficam numa faixa alinhada pela base (`.home-topo`), sem virar cartões. O HTML segue a ordem do celular, e o desktop reposiciona: confira as duas larguras.
 
 ## Modelo de dados
 

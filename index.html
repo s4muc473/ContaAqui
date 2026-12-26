@@ -100,6 +100,7 @@
 
     <!-- INÍCIO -->
     <div id="tabHome" class="tab-content active">
+      <div class="home-topo">
       <section class="account-card">
         <span class="account-label"><i class="fas fa-wallet"></i> Conta</span>
         <div class="account-balance" id="accountBalance">R$ 0,00</div>
@@ -112,12 +113,16 @@
         <button id="actRescue"><span class="qa-icon back"><i class="fas fa-hand-holding-dollar"></i></span>Resgatar</button>
       </nav>
 
-      <div class="report-grid home-resumo">
-        <button class="report-card saved-card" id="savedRow">
-          <span class="label"><i class="fas fa-piggy-bank" style="color:var(--violet)"></i> Total guardado</span>
+      <section class="saved-bloco">
+        <h2 class="section-title plain">Total guardado</h2>
+        <button class="saved-row" id="savedRow">
+          <span class="saved-value" id="savedTotal">R$ 0,00</span>
           <span class="saved-link">ver reservas <i class="fas fa-chevron-right" aria-hidden="true"></i></span>
-          <span class="value" id="savedTotal">R$ 0,00</span>
         </button>
+      </section>
+      </div>
+
+      <div class="report-grid">
         <div class="report-card">
           <div class="label"><i class="fas fa-arrow-down" style="color:var(--ok)"></i> Entradas do ciclo</div>
           <div class="value" id="totalEntries">R$ 0,00</div>

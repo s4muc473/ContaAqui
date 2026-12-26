@@ -30,34 +30,19 @@
   .chart-box{height:300px}
   .treemap{height:280px}
 
-  /* Início em três linhas retas: os quatro números lado a lado, as ações e o gráfico. */
-  #tabHome.active{
-    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-content:start;
+  /* Início: conta, total guardado e ações numa faixa alinhada pela base;
+     abaixo os totais do ciclo e o gráfico. Mesmo estilo do celular, só organizado. */
+  .home-topo{
+    display:grid;grid-template-columns:max-content max-content minmax(0,1fr);
+    column-gap:64px;align-items:end;margin-bottom:8px;
   }
-  #tabHome > *{grid-column:1 / -1}
-  #tabHome .home-resumo{display:contents}
-  #tabHome .account-card,#tabHome .report-card{
-    grid-column:auto;background:var(--sunk);border-radius:var(--radius);
-    padding:18px;gap:10px;min-height:112px;justify-content:space-between;
-  }
-  #tabHome .report-card.saved-card{align-content:space-between;justify-content:stretch}
-  /* As ações vêm antes dos cartões no HTML (ordem do celular): aqui as linhas são fixas. */
-  #tabHome .account-card,#tabHome .home-resumo > *{grid-row:1}
-  #tabHome .quick-actions{grid-row:2}
-  #tabHome .chart-container{grid-row:3}
-  #tabHome .account-balance{font-size:26px}
-  #tabHome .report-card .value{font-size:22px}
-  #tabHome .quick-actions{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0}
-  #tabHome .quick-actions button{
-    flex-direction:row;justify-content:flex-start;gap:12px;
-    background:var(--sunk);padding:10px 14px;font-size:14px;color:var(--ink);
-  }
-  #tabHome .quick-actions button:hover{background:var(--sunk-deep)}
-  #tabHome .chart-container{margin-top:0}
+  .home-topo .quick-actions{grid-column:3;grid-row:1;justify-self:end;width:min(100%,420px);margin:0}
+  .home-topo .saved-bloco{grid-column:2;grid-row:1}
+  .saved-bloco .section-title{margin:0 0 6px}
+  .saved-bloco .saved-row{justify-content:flex-start;gap:16px;min-height:0}
+  #tabHome .account-balance{font-size:38px}
   #tabHome .chart-box{height:360px}
 
-  /* Telas de leitura e formulário: uma coluna com largura confortável. */
-  #tabHistory,#tabData,#tabSettings{max-width:860px}
   .month-filter-row{max-width:420px}
 
   /* Modais: caixa centralizada em vez de folha que sobe do rodapé. */
