@@ -1,6 +1,14 @@
 import { state, saveState } from './state.js';
 import { $, formatCurrency, escapeHtml, isVisible, readableInk } from './utils.js';
-import { getCycleRange, getFinancialCycle, formatMonthLabel } from './cycle.js';
+import { getCycleRange, getFinancialCycle, formatMonthLabel, formatMonthShort, cicloAtual } from './cycle.js';
+import {
+  TIPOS_PROVISAO,
+  itensDoCiclo,
+  resumoDoCiclo,
+  situacaoDivida,
+  quitacaoPrevista,
+  totalDevido,
+} from './provisoes.js';
 import { ui } from './ui-state.js';
 import {
   getCategoryById,
@@ -24,7 +32,7 @@ import {
 import { deleteCategory, renameCategory } from './actions.js';
 import { setDropdownOptions } from './dropdown.js';
 import { showTab } from './nav.js';
-import { openTxModal, openEditMesModal } from './modals.js';
+import { openTxModal, openEditMesModal, openProvisaoModal, openPagarModal } from './modals.js';
 
 const TX_STYLE = {
   ENTRY: { icon: 'arrow-down', kind: 'in', sign: '+', tone: 'positive' },
@@ -70,6 +78,7 @@ export function renderAll() {
   renderAccount();
   renderHistory();
   renderReserveList();
+  renderProvisoes();
   renderSettings();
   updateJsonTextarea();
   renderMonthFilter();
@@ -475,4 +484,141 @@ export function renderMesEditList() {
   container.querySelectorAll('[data-edit-mes]').forEach(btn => {
     btn.addEventListener('click', () => openTxModal(btn.dataset.editMes, true));
   });
+}
+
+/* ---------- provisionamento ---------- */
+
+function diaMes(data) {
+  return new Date(data).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+}
+
+function itemCicloHtml(item) {
+  const p = item.provisao;
+  const tipo = TIPOS_PROVISAO[p.tipo];
+  const entrada = p.tipo === 'ENTRADA';
+  const feito = item.situacao === 'feito';
+  const quando = feito ? `lançado em ${diaMes(item.pagamento.date)}` : `vence ${diaMes(item.vencimento)}`;
+  const selo = feito
+    ? `<span class="prov-selo feito"><i class="fas fa-check" aria-hidden="true"></i> ${tipo.feito}</span>`
+    : item.situacao === 'atrasado' ? '<span class="prov-selo atrasado">atrasado</span>' : '';
+
+  return `
+    <div class="prov-item${feito ? ' feito' : ''}">
+      <span class="history-icon ${entrada ? 'in' : 'out'}"><i class="fas fa-arrow-${entrada ? 'down' : 'up'}" aria-hidden="true"></i></span>
+      <span class="history-body">
+        <span class="desc">${escapeHtml(p.nome)}</span>
+        <span class="history-meta"><span class="history-date">${quando}</span>${selo}</span>
+      </span>
+      <span class="val ${entrada ? 'positive' : 'negative'}">${formatCurrency(feito ? item.pagamento.amount : item.valor)}</span>
+      ${feito ? '' : `<button class="mk-btn sm pri" data-pagar="${p.id}" aria-label="${tipo.acao}: ${escapeHtml(p.nome)}">${tipo.acao}</button>`}
+    </div>`;
+}
+
+function dividaHtml(p) {
+  const sit = situacaoDivida(p);
+  const fim = quitacaoPrevista(p);
+  const pct = sit.total ? Math.round((1 - sit.restante / sit.total) * 100) : 100;
+  const feito = sit.modo === 'PARCELAS'
+    ? `${sit.pagas} de ${sit.parcelas} pagas`
+    : `${formatCurrency(sit.totalPago)} pagos`;
+  const fimTexto = sit.quitada ? '✓ quitada' : fim ? `quita em ${formatMonthShort(fim)}` : `${formatCurrency(p.valor)}/mês`;
+
+  return `
+    <button class="reserve-card prov-card" data-editar-prov="${p.id}">
+      <span class="info">
+        <span class="name">${escapeHtml(p.nome)}
+          <span class="goal-badge${sit.quitada ? ' reached' : ''}">${sit.modo === 'PARCELAS' ? 'parcelas' : 'saldo livre'}</span>
+        </span>
+        <span class="balance">${sit.quitada ? 'Quitada' : 'faltam ' + formatCurrency(sit.restante)}</span>
+        <span class="goal-progress"><span class="bar${sit.quitada ? ' over' : ''}" style="width:${pct}%"></span></span>
+        <span class="goal-meta"><span>${feito} · ${formatCurrency(p.valor)}/mês</span><span>${fimTexto}</span></span>
+      </span>
+      <i class="fas fa-chevron-right chev" aria-hidden="true"></i>
+    </button>`;
+}
+
+function recorrenteHtml(p) {
+  const entrada = p.tipo === 'ENTRADA';
+  const encerrada = p.fim && p.fim < cicloAtual();
+  const partes = [TIPOS_PROVISAO[p.tipo].rotulo, `todo dia ${p.dia}`];
+  if (p.fim) partes.push(encerrada ? 'encerrada' : `até ${formatMonthShort(p.fim)}`);
+  return `
+    <button class="reserve-card prov-card${encerrada ? ' encerrada' : ''}" data-editar-prov="${p.id}">
+      <span class="history-icon ${entrada ? 'in' : 'out'}"><i class="fas fa-${entrada ? 'arrow-down' : 'repeat'}" aria-hidden="true"></i></span>
+      <span class="info">
+        <span class="name">${escapeHtml(p.nome)}</span>
+        <span class="prov-linha">${partes.join(' · ')}</span>
+      </span>
+      <span class="val ${entrada ? 'positive' : 'negative'}">${formatCurrency(p.valor)}</span>
+      <i class="fas fa-chevron-right chev" aria-hidden="true"></i>
+    </button>`;
+}
+
+function wireProvisoes(container) {
+  container.querySelectorAll('[data-pagar]').forEach(btn => {
+    btn.addEventListener('click', () => openPagarModal(btn.dataset.pagar));
+  });
+  container.querySelectorAll('[data-editar-prov]').forEach(btn => {
+    btn.addEventListener('click', () => openProvisaoModal(btn.dataset.editarProv));
+  });
+}
+
+export function renderProvisoes() {
+  const provisoes = state.provisoes || [];
+  const itens = itensDoCiclo();
+  const resumo = resumoDoCiclo(itens);
+
+  renderHomeProvisoes(itens);
+
+  const sobra = $('provSobra');
+  sobra.textContent = formatCurrency(resumo.sobra);
+  sobra.classList.toggle('negativo', resumo.sobra < 0);
+  $('provEntradas').textContent = formatCurrency(resumo.entradas);
+  $('provSaidas').textContent = formatCurrency(resumo.saidas);
+  $('provRecebido').textContent = resumo.recebido ? `${formatCurrency(resumo.recebido)} já recebido` : 'nada recebido ainda';
+  $('provPago').textContent = resumo.pago ? `${formatCurrency(resumo.pago)} já pago` : 'nada pago ainda';
+  $('provCicloTitulo').textContent = `Vencimentos de ${formatMonthLabel(cicloAtual()).toLowerCase()}`;
+
+  const lista = $('provCicloLista');
+  lista.innerHTML = itens.length
+    ? itens.map(itemCicloHtml).join('')
+    : emptyState('calendar-check', provisoes.length
+      ? 'Nada vence neste ciclo.'
+      : 'Nada provisionado ainda. Cadastre o salário, as contas fixas e as dívidas em Nova provisão.');
+  wireProvisoes(lista);
+
+  const dividas = provisoes.filter(p => p.tipo === 'DIVIDA');
+  const devido = totalDevido();
+  $('provDevido').textContent = dividas.length ? `${formatCurrency(devido)} no total` : '';
+  const areaDividas = $('provDividas');
+  areaDividas.innerHTML = dividas.length
+    ? dividas.map(dividaHtml).join('')
+    : '<p class="prov-vazio">Nenhuma dívida cadastrada.</p>';
+  wireProvisoes(areaDividas);
+
+  const recorrentes = provisoes.filter(p => p.tipo !== 'DIVIDA')
+    .sort((a, b) => (a.tipo === b.tipo ? a.dia - b.dia : a.tipo === 'ENTRADA' ? -1 : 1));
+  const areaRec = $('provRecorrentes');
+  areaRec.innerHTML = recorrentes.length
+    ? recorrentes.map(recorrenteHtml).join('')
+    : '<p class="prov-vazio">Nenhuma entrada prevista ou conta fixa.</p>';
+  wireProvisoes(areaRec);
+}
+
+// Início: só o que ainda falta lançar, os três mais próximos. Some sem provisões.
+const PROVISOES_NO_INICIO = 3;
+
+function renderHomeProvisoes(itens) {
+  const bloco = $('homeProv');
+  bloco.hidden = !(state.provisoes || []).length;
+  if (bloco.hidden) return;
+
+  const abertos = itens.filter(i => i.situacao !== 'feito');
+  const lista = $('homeProvLista');
+  lista.innerHTML = abertos.length
+    ? abertos.slice(0, PROVISOES_NO_INICIO).map(itemCicloHtml).join('')
+      + (abertos.length > PROVISOES_NO_INICIO
+        ? `<p class="prov-vazio">e mais ${abertos.length - PROVISOES_NO_INICIO} neste ciclo</p>` : '')
+    : '<p class="prov-vazio"><i class="fas fa-check" aria-hidden="true"></i> Tudo lançado neste ciclo.</p>';
+  wireProvisoes(lista);
 }

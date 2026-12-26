@@ -1,4 +1,8 @@
 export const ui = {
+  editingProvisaoId: null,
+  provTipo: 'CONTA',
+  provModo: 'PARCELAS',
+  pagarProvisaoId: null,
   selectedMonth: '',
   selectedCategoryType: 'EXPENSE',
   categoriaAberta: null,

@@ -12,6 +12,7 @@ import {
   renderMonthFilter,
   renderSelectedMonthReport,
   renderReserveList,
+  renderProvisoes,
 } from './render.js';
 import {
   renderFlowChart,
@@ -47,6 +48,12 @@ import {
   abrirProjecaoFluxo,
   abrirProjecaoReserva,
   salvarProjecao,
+  openProvisaoModal,
+  escolherTipoProvisao,
+  escolherModoProvisao,
+  confirmProvisao,
+  excluirProvisaoDoModal,
+  confirmPagar,
 } from './modals.js';
 
 const TAB_HOOKS = {
@@ -60,6 +67,7 @@ const TAB_HOOKS = {
   tabReserveDetail: () => {
     if (ui.currentReserveId) renderReserveDetailChart(ui.currentReserveId);
   },
+  tabProvisao: () => renderProvisoes(),
   tabReports: () => {
     renderMonthFilter();
     renderSelectedMonthReport();
@@ -111,6 +119,23 @@ function wireHome() {
   on('savedRow', 'click', () => showTab('tabReserve'));
   on('projFluxoBtn', 'click', abrirProjecaoFluxo);
   on('newReserveBtn', 'click', () => openReserveModal(null));
+}
+
+function wireProvisoes() {
+  on('homeProvLink', 'click', () => showTab('tabProvisao'));
+  on('novaProvisaoBtn', 'click', () => openProvisaoModal(null));
+  on('provCancelar', 'click', () => closeModal('modalProvisao'));
+  on('provSalvar', 'click', confirmProvisao);
+  on('provExcluir', 'click', excluirProvisaoDoModal);
+  document.querySelectorAll('[data-prov-tipo]').forEach(btn => {
+    btn.addEventListener('click', () => escolherTipoProvisao(btn.dataset.provTipo));
+  });
+  document.querySelectorAll('[data-prov-modo]').forEach(btn => {
+    btn.addEventListener('click', () => escolherModoProvisao(btn.dataset.provModo));
+  });
+  on('pagarCancelar', 'click', () => closeModal('modalPagar'));
+  on('pagarConfirmar', 'click', confirmPagar);
+  on('pagarValor', 'keydown', e => { if (e.key === 'Enter') confirmPagar(); });
 }
 
 function wireReserveDetail() {
@@ -275,6 +300,7 @@ function wireDropdowns() {
   initDropdown('ddTxCategory', { placeholder: 'Sem categoria' });
   initDropdown('ddMesAddCategory', { placeholder: 'Sem categoria' });
   initDropdown('ddMoveReserve', { placeholder: 'Escolha a reserva' });
+  initDropdown('ddProvCategoria', { placeholder: 'Sem categoria' });
   initDropdown('ddCatType', { placeholder: 'Tipo' });
   setDropdownOptions('ddCatType', [
     { value: 'EXPENSE', label: 'Saída' },
@@ -308,6 +334,7 @@ export function wireEvents() {
   wireDropdowns();
   wireHeaderAndMenu();
   wireHome();
+  wireProvisoes();
   wireReserveDetail();
   wireModals();
   wireFilters();

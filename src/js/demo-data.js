@@ -1439,6 +1439,25 @@ const DEMO = {
   }
 };
 
+import { migrateState } from './state.js';
+import { cicloAtual, deslocarCiclo } from './cycle.js';
+
+// Provisões de exemplo, relativas ao ciclo de hoje para o demo nunca envelhecer.
+function provisoesDeExemplo() {
+  const atual = cicloAtual();
+  const anterior = deslocarCiclo(atual, -1);
+  const base = { ativo: true, fim: '' };
+  return [
+    { ...base, id: 'prov-salario', tipo: 'ENTRADA', nome: 'Salário', valor: 2000, dia: 5, categoryId: 'cat-0bbmnid1muvxd34q', inicio: anterior },
+    { ...base, id: 'prov-internet', tipo: 'CONTA', nome: 'Internet', valor: 70, dia: 15, categoryId: 'cat-ved1eqgumv5icsv8', inicio: anterior },
+    { ...base, id: 'prov-luz', tipo: 'CONTA', nome: 'Luz e Gás', valor: 150, dia: 20, categoryId: 'cat-7anldpunmux8lzs4', inicio: anterior },
+    { ...base, id: 'prov-moto', tipo: 'DIVIDA', modo: 'PARCELAS', nome: 'Moto', valor: 750, dia: 10, parcelas: 24, pagasAntes: 9, categoryId: 'cat-srw5rjjkmuvxewze', inicio: atual },
+    { ...base, id: 'prov-cartao', tipo: 'DIVIDA', modo: 'SALDO', nome: 'Cartão', valor: 400, dia: 12, saldoInicial: 1200, categoryId: 'cat-2y0v28ihmuvxbt3p', inicio: atual },
+  ];
+}
+
 export function buildDemoState() {
-  return structuredClone(DEMO);
+  const demo = migrateState(structuredClone(DEMO));
+  demo.provisoes = provisoesDeExemplo();
+  return demo;
 }

@@ -53,3 +53,21 @@ export function ciclosAPartirDe(chaveInicial, quantidade) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
   });
 }
+
+// Anda `n` ciclos a partir de uma chave (negativo volta).
+export function deslocarCiclo(chave, n) {
+  const [ano, mes] = chave.split('-').map(Number);
+  const d = new Date(ano, mes - 1 + n, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+// Data em que cai o dia `dia` dentro do ciclo: o ciclo AAAA-MM vai do dia de
+// início de MM até a véspera dele no mês seguinte, então dia anterior ao início
+// cai no mês seguinte. Mês curto usa o último dia.
+export function dataNoCiclo(chave, dia) {
+  const [ano, mes] = chave.split('-').map(Number);
+  const inicio = state.cycleStartDay || 6;
+  const mesAlvo = dia >= inicio ? mes - 1 : mes;
+  const ultimo = new Date(ano, mesAlvo + 1, 0).getDate();
+  return new Date(ano, mesAlvo, Math.min(dia, ultimo));
+}

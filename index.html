@@ -92,6 +92,7 @@
         <button data-tab="tabHome" class="active"><i class="fas fa-house"></i> Início</button>
         <button data-tab="tabHistory"><i class="fas fa-clock-rotate-left"></i> Histórico</button>
         <button data-tab="tabReserve"><i class="fas fa-piggy-bank"></i> Guardado</button>
+        <button data-tab="tabProvisao"><i class="fas fa-calendar-check"></i> Provisionamento</button>
         <button data-tab="tabReports"><i class="fas fa-chart-line"></i> Fluxo Mensal</button>
         <button data-tab="tabData"><i class="fas fa-database"></i> Dados</button>
         <button data-tab="tabSettings"><i class="fas fa-gear"></i> Configurações</button>
@@ -133,6 +134,14 @@
         </div>
       </div>
 
+      <section class="home-prov" id="homeProv" hidden>
+        <div class="home-prov-topo">
+          <h2 class="section-title plain">A pagar e receber neste ciclo</h2>
+          <button class="saved-link" id="homeProvLink">ver tudo <i class="fas fa-chevron-right" aria-hidden="true"></i></button>
+        </div>
+        <div id="homeProvLista"></div>
+      </section>
+
       <div class="chart-container">
         <div class="chart-title">
           <i class="fas fa-chart-area"></i> Fluxo mensal
@@ -153,6 +162,42 @@
         <button data-filter="RESERVE_RESCUE">Resgates</button>
       </div>
       <div id="historyList"></div>
+    </div>
+
+    <!-- PROVISIONAMENTO -->
+    <div id="tabProvisao" class="tab-content">
+      <div class="reserve-topo">
+        <div>
+          <h2 class="section-title plain">Sobra prevista no ciclo</h2>
+          <div class="saved-total-big" id="provSobra">R$ 0,00</div>
+        </div>
+        <button class="mk-btn pri" id="novaProvisaoBtn"><i class="fas fa-plus" aria-hidden="true"></i> Nova provisão</button>
+      </div>
+
+      <div class="report-grid prov-resumo">
+        <div class="report-card">
+          <div class="label"><i class="fas fa-arrow-down" style="color:var(--ok)" aria-hidden="true"></i> Entradas previstas</div>
+          <div class="value" id="provEntradas">R$ 0,00</div>
+          <div class="prov-feito" id="provRecebido"></div>
+        </div>
+        <div class="report-card">
+          <div class="label"><i class="fas fa-arrow-up" style="color:var(--danger)" aria-hidden="true"></i> Saídas previstas</div>
+          <div class="value" id="provSaidas">R$ 0,00</div>
+          <div class="prov-feito" id="provPago"></div>
+        </div>
+      </div>
+
+      <h2 class="section-title plain" id="provCicloTitulo">Neste ciclo</h2>
+      <div id="provCicloLista"></div>
+
+      <div class="prov-secao">
+        <h2 class="section-title plain">Dívidas</h2>
+        <span class="prov-total" id="provDevido"></span>
+      </div>
+      <div id="provDividas"></div>
+
+      <h2 class="section-title plain">Entradas previstas e contas fixas</h2>
+      <div id="provRecorrentes"></div>
     </div>
 
     <!-- GUARDADO -->
@@ -303,6 +348,92 @@
     </div>
 
     <!-- MODAIS -->
+    <div class="modal-mask" id="modalProvisao">
+      <div class="modal-box">
+        <h3 id="provModalTitulo">Nova provisão</h3>
+        <p class="modal-sub">Só previsão: o saldo muda quando você pagar ou receber.</p>
+        <span class="field-label" id="provTipoRotulo">Tipo</span>
+        <div class="tema-toggle prov-seg" role="group" aria-labelledby="provTipoRotulo">
+          <button type="button" data-prov-tipo="ENTRADA" aria-pressed="false"><i class="fas fa-arrow-down" aria-hidden="true"></i> Entrada</button>
+          <button type="button" data-prov-tipo="CONTA" aria-pressed="false"><i class="fas fa-repeat" aria-hidden="true"></i> Conta fixa</button>
+          <button type="button" data-prov-tipo="DIVIDA" aria-pressed="false"><i class="fas fa-file-invoice-dollar" aria-hidden="true"></i> Dívida</button>
+        </div>
+
+        <label class="field-label" for="provNome">Nome</label>
+        <input type="text" id="provNome" maxlength="40">
+
+        <div data-prov-so="DIVIDA">
+          <span class="field-label" id="provModoRotulo">Como ela é paga</span>
+          <div class="tema-toggle prov-seg" role="group" aria-labelledby="provModoRotulo">
+            <button type="button" data-prov-modo="PARCELAS" aria-pressed="true">Parcelas fixas</button>
+            <button type="button" data-prov-modo="SALDO" aria-pressed="false">Saldo livre</button>
+          </div>
+        </div>
+
+        <div class="prov-par">
+          <div>
+            <label class="field-label" for="provValor" id="provValorRotulo">Valor</label>
+            <input type="number" id="provValor" placeholder="R$ 0,00" step="0.01" min="0" inputmode="decimal">
+          </div>
+          <div>
+            <label class="field-label" for="provDia">Dia do vencimento</label>
+            <input type="number" id="provDia" placeholder="1 a 31" min="1" max="31" inputmode="numeric">
+          </div>
+        </div>
+
+        <div class="prov-par" data-prov-so="PARCELAS">
+          <div>
+            <label class="field-label" for="provParcelas">Total de parcelas</label>
+            <input type="number" id="provParcelas" placeholder="Ex.: 24" min="1" inputmode="numeric">
+          </div>
+          <div>
+            <label class="field-label" for="provPagasAntes">Já pagas</label>
+            <input type="number" id="provPagasAntes" placeholder="0" min="0" inputmode="numeric">
+          </div>
+        </div>
+
+        <div data-prov-so="SALDO">
+          <label class="field-label" for="provSaldo">Quanto deve hoje</label>
+          <input type="number" id="provSaldo" placeholder="R$ 0,00" step="0.01" min="0" inputmode="decimal">
+        </div>
+
+        <span class="field-label" id="provCategoriaRotulo">Categoria</span>
+        <div class="dd" id="ddProvCategoria"></div>
+
+        <div class="prov-par">
+          <div>
+            <label class="field-label" for="provInicio">Começa no ciclo</label>
+            <input type="month" id="provInicio">
+          </div>
+          <div data-prov-so="RECORRENTE">
+            <label class="field-label" for="provFim">Termina (opcional)</label>
+            <input type="month" id="provFim">
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="provCancelar">Cancelar</button>
+          <button id="provExcluir" class="danger"><i class="fas fa-trash" aria-hidden="true"></i> Excluir</button>
+          <button id="provSalvar" class="primary">Salvar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-mask" id="modalPagar">
+      <div class="modal-box">
+        <h3 id="pagarTitulo">Pagar</h3>
+        <p class="modal-sub" id="pagarSub"></p>
+        <label class="field-label" for="pagarValor">Valor</label>
+        <input type="number" id="pagarValor" step="0.01" min="0" inputmode="decimal">
+        <label class="field-label" for="pagarData">Data</label>
+        <input type="date" id="pagarData">
+        <div class="modal-actions">
+          <button id="pagarCancelar">Cancelar</button>
+          <button id="pagarConfirmar" class="primary">Pagar</button>
+        </div>
+      </div>
+    </div>
+
     <div class="modal-mask" id="modalMoney">
       <div class="modal-box">
         <h3 id="modalMoneyTitle">Nova entrada</h3>

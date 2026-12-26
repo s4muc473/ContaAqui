@@ -3,6 +3,7 @@ import { $, showToast, toISODateLocal, formatCurrency } from './utils.js';
 import { formatMonthLabel, cicloAtual, ciclosAPartirDe } from './cycle.js';
 import { ui } from './ui-state.js';
 import { getCategoriesByType, getCategoryById, getReserveById } from './selectors.js';
+import { TIPOS_PROVISAO, getProvisaoById, itensDoCiclo, situacaoDivida, provisionadoPorCiclo } from './provisoes.js';
 import { setDropdownOptions, getDropdownValue, close as closeDropdown } from './dropdown.js';
 import { renderMesEditList } from './render.js';
 import { showTab } from './nav.js';
@@ -20,6 +21,10 @@ import {
   addHistoricalAdjustment,
   salvarProjecoesCiclo,
   salvarProjecoesReserva,
+  createProvisao,
+  updateProvisao,
+  deleteProvisao,
+  pagarProvisao,
 } from './actions.js';
 
 const TX_LABEL = {
@@ -276,7 +281,7 @@ export function abrirProjecaoFluxo() {
   projContexto = { tipo: 'fluxo', campos: CAMPOS_FLUXO };
   montarProjecao(
     'Projeções do fluxo mensal',
-    'Planeje quanto espera que entre e saia em cada mês. Não altera saldo: só desenha as linhas previstas no gráfico.',
+    'Planeje quanto espera que entre e saia em cada mês, além do que já está no provisionamento (que entra sozinho no gráfico). Não altera saldo.',
     state.projecoes.ciclos,
   );
 }
@@ -298,6 +303,18 @@ function montarProjecao(titulo, sub, mapa) {
   const fora = Object.keys(mapa).filter(chave => !base.includes(chave));
   const ciclos = [...new Set([...fora, ...base])].sort();
 
+  // No fluxo, mostra o que o provisionamento já soma a cada ciclo, para o
+  // valor digitado aqui não ser lançado duas vezes sem querer.
+  const provisionado = projContexto.tipo === 'fluxo' ? provisionadoPorCiclo() : {};
+  const seloProv = chave => {
+    const p = provisionado[chave];
+    if (!p) return '';
+    const partes = [];
+    if (p.entradas) partes.push(`+${formatCurrency(p.entradas)}`);
+    if (p.saidas) partes.push(`−${formatCurrency(p.saidas)}`);
+    return `<span class="proj-selo">provisionado ${partes.join(' ')}</span>`;
+  };
+
   $('projTitulo').textContent = titulo;
   $('projSub').textContent = sub;
   $('projLista').innerHTML = ciclos.map(chave => {
@@ -309,6 +326,7 @@ function montarProjecao(titulo, sub, mapa) {
           ${formatMonthLabel(chave)}
           ${passado ? '<span class="proj-selo">já passou</span>' : ''}
           ${chave === atual ? '<span class="proj-selo">ciclo atual</span>' : ''}
+          ${seloProv(chave)}
         </div>
         <div class="proj-campos">
           ${projContexto.campos.map(campo => `
@@ -341,4 +359,136 @@ export function salvarProjecao() {
     closeModal('modalProjecao');
     projContexto = null;
   }
+}
+
+/* ---------- provisionamento ---------- */
+
+const ROTULO_VALOR = {
+  ENTRADA: 'Valor',
+  CONTA: 'Valor',
+  PARCELAS: 'Parcela por mês',
+  SALDO: 'Quanto paga por mês',
+};
+
+const EXEMPLO_NOME = {
+  ENTRADA: 'Ex.: salário, aluguel recebido',
+  CONTA: 'Ex.: internet, luz, academia',
+  DIVIDA: 'Ex.: moto, notebook, cartão',
+};
+
+// Mostra só os campos do tipo e do modo escolhidos.
+function aplicarFormaProvisao() {
+  const tipo = ui.provTipo;
+  const modo = ui.provModo;
+  document.querySelectorAll('[data-prov-tipo]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.provTipo === tipo)));
+  document.querySelectorAll('[data-prov-modo]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.provModo === modo)));
+
+  const visivel = {
+    DIVIDA: tipo === 'DIVIDA',
+    PARCELAS: tipo === 'DIVIDA' && modo === 'PARCELAS',
+    SALDO: tipo === 'DIVIDA' && modo === 'SALDO',
+    RECORRENTE: tipo !== 'DIVIDA',
+  };
+  document.querySelectorAll('#modalProvisao [data-prov-so]').forEach(el => { el.hidden = !visivel[el.dataset.provSo]; });
+
+  $('provValorRotulo').textContent = ROTULO_VALOR[tipo === 'DIVIDA' ? modo : tipo];
+  $('provNome').placeholder = EXEMPLO_NOME[tipo];
+}
+
+function opcoesCategoriaProvisao(tipo, selecionada) {
+  setDropdownOptions('ddProvCategoria', categoryOptions(TIPOS_PROVISAO[tipo].tx), selecionada || '');
+}
+
+export function escolherTipoProvisao(tipo) {
+  const mudouLado = TIPOS_PROVISAO[tipo].tx !== TIPOS_PROVISAO[ui.provTipo].tx;
+  const atual = getDropdownValue('ddProvCategoria');
+  ui.provTipo = tipo;
+  opcoesCategoriaProvisao(tipo, mudouLado ? '' : atual);
+  aplicarFormaProvisao();
+}
+
+export function escolherModoProvisao(modo) {
+  ui.provModo = modo;
+  aplicarFormaProvisao();
+}
+
+export function openProvisaoModal(id = null) {
+  const p = id ? getProvisaoById(id) : null;
+  ui.editingProvisaoId = p ? p.id : null;
+  ui.provTipo = p ? p.tipo : 'CONTA';
+  ui.provModo = p?.modo || 'PARCELAS';
+
+  $('provModalTitulo').textContent = p ? `Editar ${TIPOS_PROVISAO[p.tipo].rotulo.toLowerCase()}` : 'Nova provisão';
+  $('provNome').value = p?.nome || '';
+  $('provValor').value = p?.valor || '';
+  $('provDia').value = p?.dia || '';
+  $('provParcelas').value = p?.parcelas || '';
+  $('provPagasAntes').value = p?.pagasAntes ?? '';
+  $('provSaldo').value = p?.saldoInicial || '';
+  $('provInicio').value = p?.inicio || cicloAtual();
+  $('provFim').value = p?.fim || '';
+  $('provExcluir').hidden = !p;
+
+  opcoesCategoriaProvisao(ui.provTipo, p?.categoryId);
+  aplicarFormaProvisao();
+  openModal('modalProvisao');
+  $('provNome').focus();
+}
+
+export function confirmProvisao() {
+  const dados = {
+    tipo: ui.provTipo,
+    modo: ui.provModo,
+    nome: $('provNome').value,
+    valor: parseFloat($('provValor').value),
+    dia: parseInt($('provDia').value, 10),
+    parcelas: parseInt($('provParcelas').value, 10),
+    pagasAntes: parseInt($('provPagasAntes').value, 10) || 0,
+    saldoInicial: parseFloat($('provSaldo').value),
+    categoryId: getDropdownValue('ddProvCategoria'),
+    inicio: $('provInicio').value,
+    fim: $('provFim').value,
+  };
+  const ok = ui.editingProvisaoId
+    ? updateProvisao(ui.editingProvisaoId, dados)
+    : createProvisao(dados);
+  if (ok) closeModal('modalProvisao');
+}
+
+export function excluirProvisaoDoModal() {
+  const p = getProvisaoById(ui.editingProvisaoId);
+  if (!p) return;
+  if (!confirm(`Excluir "${p.nome}"? O que já foi pago ou recebido continua no histórico.`)) return;
+  deleteProvisao(p.id);
+  closeModal('modalProvisao');
+}
+
+export function openPagarModal(id) {
+  const item = itensDoCiclo().find(i => i.provisao.id === id);
+  if (!item) return;
+  const p = item.provisao;
+  const tipo = TIPOS_PROVISAO[p.tipo];
+  ui.pagarProvisaoId = p.id;
+
+  const vence = item.vencimento.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+  let sub = `Vence ${vence}.`;
+  if (p.tipo === 'DIVIDA') {
+    const sit = situacaoDivida(p);
+    sub = sit.modo === 'PARCELAS'
+      ? `Parcela ${sit.pagas + 1} de ${sit.parcelas}, vence ${vence}.`
+      : `Faltam ${formatCurrency(sit.restante)}. Pode pagar mais para amortizar. Vence ${vence}.`;
+  }
+  if (tipo.tx === 'EXPENSE') sub += ` Na conta: ${formatCurrency(state.account)}.`;
+
+  $('pagarTitulo').textContent = `${tipo.acao}: ${p.nome}`;
+  $('pagarSub').textContent = sub;
+  $('pagarValor').value = item.valor;
+  $('pagarData').value = toISODateLocal(new Date());
+  $('pagarConfirmar').textContent = tipo.acao;
+  openModal('modalPagar');
+}
+
+export function confirmPagar() {
+  const ok = pagarProvisao(ui.pagarProvisaoId, parseFloat($('pagarValor').value), $('pagarData').value);
+  if (ok) closeModal('modalPagar');
 }

@@ -1,6 +1,6 @@
 import { api } from './api.js';
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 export const IS_DEMO = new URLSearchParams(location.search).has('demo');
 
 const STORAGE_KEY = IS_DEMO ? 'financeiro_data_demo' : 'financeiro_data';
@@ -51,6 +51,7 @@ export function defaultState() {
     ],
     cycleStartDay: 6,
     projecoes: projecoesVazias(),
+    provisoes: [],
   };
 }
 
@@ -94,11 +95,18 @@ function migrateToV4(parsed) {
   parsed.projecoes = projecoesVazias();
 }
 
+// v5: provisionamento (entradas previstas, contas fixas e dívidas). Só acrescenta a
+// lista; nenhum saldo muda.
+function migrateToV5(parsed) {
+  parsed.provisoes = [];
+}
+
 export function migrateState(parsed) {
   const v = parsed.schemaVersion || 1;
   if (v < 2) migrateToV2(parsed);
   if (v < 3) migrateToV3(parsed);
   if (v < 4) migrateToV4(parsed);
+  if (v < 5) migrateToV5(parsed);
 
   const profile = parsed.profile || {};
   parsed.profile = {
@@ -113,6 +121,7 @@ export function migrateState(parsed) {
   parsed.categories = parsed.categories || [];
   const proj = parsed.projecoes || {};
   parsed.projecoes = { ciclos: proj.ciclos || {}, reservas: proj.reservas || {} };
+  parsed.provisoes = Array.isArray(parsed.provisoes) ? parsed.provisoes : [];
   parsed.account = Number(parsed.account) || 0;
   parsed.cycleStartDay = parsed.cycleStartDay || 6;
   parsed.schemaVersion = SCHEMA_VERSION;

@@ -1,6 +1,7 @@
 import { state, setState, newGoal, migrateState, isValidState, saveState } from './state.js';
 import { $, generateId, formatCurrency, showToast, isVisible } from './utils.js';
-import { getFinancialCycle, formatMonthLabel } from './cycle.js';
+import { getFinancialCycle, formatMonthLabel, cicloAtual } from './cycle.js';
+import { TIPOS_PROVISAO, getProvisaoById, pagamentoNoCiclo, situacaoDivida, agendaDe } from './provisoes.js';
 import { getReserveById } from './selectors.js';
 import { ui } from './ui-state.js';
 import { renderAll, renderHistory, renderReports, renderMesEditList, renderSelectedMonthReport } from './render.js';
@@ -19,11 +20,13 @@ function dateFrom(dateStr) {
   return d.toISOString();
 }
 
-export function addEntry(amount, description, categoryId, dateStr) {
+// `extra` leva campos opcionais da transação, como o vínculo com uma provisão.
+export function addEntry(amount, description, categoryId, dateStr, extra = {}) {
   if (!amount || amount <= 0) { showToast('Valor inválido'); return false; }
   state.transactions.push({
     id: generateId(), amount, date: dateFrom(dateStr),
     type: 'ENTRY', description: description || 'Entrada', categoryId: categoryId || undefined,
+    ...extra,
   });
   state.account += amount;
   renderAll();
@@ -31,12 +34,13 @@ export function addEntry(amount, description, categoryId, dateStr) {
   return true;
 }
 
-export function addExpense(amount, description, categoryId, dateStr) {
+export function addExpense(amount, description, categoryId, dateStr, extra = {}) {
   if (!amount || amount <= 0) { showToast('Valor inválido'); return false; }
   if (state.account < amount) { showToast('Saldo insuficiente na conta.'); return false; }
   state.transactions.push({
     id: generateId(), amount, date: dateFrom(dateStr),
     type: 'EXPENSE', description: description || 'Saída', categoryId: categoryId || undefined,
+    ...extra,
   });
   state.account -= amount;
   renderAll();
@@ -290,4 +294,100 @@ export function salvarProjecoesReserva(reserveId, linhas) {
   renderAll();
   showToast('Projeções salvas!');
   return true;
+}
+
+/* ---------------- provisionamento ---------------- */
+// Provisão é só previsão: criar, editar ou excluir não mexe em saldo nenhum.
+// O dinheiro só se move em pagarProvisao, pelo mesmo caminho de uma entrada ou
+// saída comum, com a transação marcada por provisaoId e provisaoCiclo.
+
+function validarProvisao(dados) {
+  const nome = (dados.nome || '').trim();
+  const valor = Number(dados.valor);
+  const dia = Math.trunc(Number(dados.dia));
+  if (!TIPOS_PROVISAO[dados.tipo]) { showToast('Escolha o tipo.'); return null; }
+  if (!nome) { showToast('Dê um nome à provisão.'); return null; }
+  if (!(valor > 0)) { showToast(dados.tipo === 'DIVIDA' ? 'Informe o valor por mês.' : 'Informe o valor.'); return null; }
+  if (!(dia >= 1 && dia <= 31)) { showToast('O dia do vencimento vai de 1 a 31.'); return null; }
+
+  const p = {
+    tipo: dados.tipo, nome, valor, dia,
+    categoryId: dados.categoryId || undefined,
+    inicio: dados.inicio || cicloAtual(),
+    fim: '',
+  };
+
+  if (dados.tipo === 'DIVIDA') {
+    p.modo = dados.modo === 'SALDO' ? 'SALDO' : 'PARCELAS';
+    if (p.modo === 'PARCELAS') {
+      const parcelas = Math.trunc(Number(dados.parcelas));
+      const pagasAntes = Math.trunc(Number(dados.pagasAntes) || 0);
+      if (!(parcelas >= 1)) { showToast('Informe o número de parcelas.'); return null; }
+      if (pagasAntes < 0 || pagasAntes > parcelas) { showToast('Parcelas já pagas não podem passar do total.'); return null; }
+      p.parcelas = parcelas;
+      p.pagasAntes = pagasAntes;
+    } else {
+      const saldo = Number(dados.saldoInicial);
+      if (!(saldo > 0)) { showToast('Informe quanto deve hoje.'); return null; }
+      p.saldoInicial = saldo;
+    }
+  } else if (dados.fim) {
+    if (dados.fim < p.inicio) { showToast('O fim não pode ser antes do início.'); return null; }
+    p.fim = dados.fim;
+  }
+  return p;
+}
+
+export function createProvisao(dados) {
+  const p = validarProvisao(dados);
+  if (!p) return false;
+  state.provisoes.push({ id: 'prov-' + generateId(), ativo: true, ...p });
+  renderAll();
+  showToast(`${TIPOS_PROVISAO[p.tipo].rotulo} criada.`);
+  return true;
+}
+
+export function updateProvisao(id, dados) {
+  const atual = getProvisaoById(id);
+  if (!atual) return false;
+  const p = validarProvisao(dados);
+  if (!p) return false;
+  // Troca de tipo não apaga o vínculo dos pagamentos: eles continuam no
+  // histórico e voltam a contar se o tipo voltar.
+  for (const chave of ['modo', 'parcelas', 'pagasAntes', 'saldoInicial']) delete atual[chave];
+  Object.assign(atual, p);
+  renderAll();
+  showToast('Provisão atualizada.');
+  return true;
+}
+
+export function deleteProvisao(id) {
+  if (!getProvisaoById(id)) return;
+  state.provisoes = state.provisoes.filter(p => p.id !== id);
+  renderAll();
+  showToast('Provisão excluída. O que já foi lançado continua no histórico.');
+}
+
+export function pagarProvisao(id, amount, dateStr) {
+  const p = getProvisaoById(id);
+  if (!p) return false;
+  const ciclo = cicloAtual();
+  if (pagamentoNoCiclo(p, ciclo)) { showToast('Já foi lançado neste ciclo.'); return false; }
+  if (!agendaDe(p, 1)[ciclo]) { showToast('Essa provisão não vence neste ciclo.'); return false; }
+
+  let descricao = p.nome;
+  if (p.tipo === 'DIVIDA') {
+    const sit = situacaoDivida(p);
+    if (sit.quitada) { showToast('Essa dívida já está quitada.'); return false; }
+    if (sit.modo === 'PARCELAS') descricao += ` · parcela ${sit.pagas + 1}/${sit.parcelas}`;
+    else if (amount > sit.restante + 0.005) {
+      showToast(`O valor passa do que falta: ${formatCurrency(sit.restante)}.`);
+      return false;
+    }
+  }
+
+  const extra = { provisaoId: p.id, provisaoCiclo: ciclo };
+  return TIPOS_PROVISAO[p.tipo].tx === 'ENTRY'
+    ? addEntry(amount, descricao, p.categoryId, dateStr, extra)
+    : addExpense(amount, descricao, p.categoryId, dateStr, extra);
 }

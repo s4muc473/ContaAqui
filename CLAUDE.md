@@ -50,7 +50,7 @@ o schema 3 removeu `budgets` e `entryPool`. Fora da conta existem apenas **reser
 
 ```
 state = {
-  schemaVersion: 4,
+  schemaVersion: 5,
   profile: { name, color },          // color vira --accent em runtime
   account: 0,                        // saldo disponível
   transactions: [],
@@ -61,6 +61,7 @@ state = {
     ciclos:   { 'AAAA-MM': { entradas, saidas } },
     reservas: { reserveId: { 'AAAA-MM': { guardar, resgatar } } },
   },
+  provisoes: [],                     // { id, tipo, nome, valor, dia, categoryId, inicio, fim, ativo, ... }
 }
 ```
 
@@ -111,6 +112,7 @@ src/js/           módulos ES, carregados por src/js/main.js
 | `utils.js` | `$`, formatação, `escapeHtml`, `showToast` |
 | `cycle.js` | ciclo financeiro e rótulos de mês |
 | `selectors.js` | derivações do state (agregados por ciclo, por categoria, progresso de meta) |
+| `provisoes.js` | derivações do provisionamento (agenda, situação de dívida, vencimentos do ciclo) |
 | `ui-state.js` | seleções de interface (mês, reserva aberta, item em edição) |
 | `actions.js` | **todas** as mutações de dinheiro |
 | `theme.js` | tema claro/escuro/automático do aparelho |
@@ -234,10 +236,28 @@ sem como editar. Linha com todos os valores zerados é removida do mapa.
 
 A meta da reserva continua separada, no botão Meta, e aparece no gráfico de metas.
 
+## Provisionamento
+
+`state.provisoes` registra o que já se sabe que vai entrar ou sair. Há três tipos:
+`ENTRADA` (entrada prevista), `CONTA` (conta fixa) e `DIVIDA`. A dívida tem `modo`
+`PARCELAS` (`parcelas`, `pagasAntes`) ou `SALDO` (`saldoInicial`, para cartão, em que o
+valor muda). Criar, editar ou excluir uma provisão **não mexe em saldo nenhum**.
+
+O dinheiro só se move em `pagarProvisao()` (`actions.js`), que passa por
+`addEntry`/`addExpense` e marca a transação com `provisaoId` e `provisaoCiclo`. Não existe
+registro separado de "pago": `provisoes.js` deriva tudo dessas transações (parcelas pagas,
+saldo devedor, situação no ciclo). Por isso excluir o lançamento no histórico reabre a
+parcela sozinho. Não guarde contador de pagas na provisão, porque ele ficaria fora de
+sincronia com o log.
+
+Do ciclo atual em diante, `provisionadoPorCiclo()` entra somado às projeções manuais na
+linha prevista do fluxo mensal (`buildFlowSeries()`). O editor de projeções mostra o valor
+provisionado de cada ciclo para que nada seja contado duas vezes.
+
 ## Telas
 
 `tabHome` (saldo da conta + ações rápidas + total guardado + fluxo mensal), `tabHistory`,
-`tabReserve` (lista de reservas), `tabReserveDetail` (fora do menu: aberta ao clicar numa
+`tabReserve` (lista de reservas), `tabProvisao` (vencimentos do ciclo, dívidas e recorrentes), `tabReserveDetail` (fora do menu: aberta ao clicar numa
 reserva), `tabReports`, `tabData`, `tabSettings`.
 
 Nova tela = `div.tab-content#tabX` no `index.html` + `<button data-tab="tabX">` no

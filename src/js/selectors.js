@@ -1,5 +1,6 @@
 import { state } from './state.js';
 import { getFinancialCycle, ciclosAPartirDe } from './cycle.js';
+import { provisionadoPorCiclo } from './provisoes.js';
 
 export function getCategoryById(id) {
   return state.categories.find(c => c.id === id) || null;
@@ -182,20 +183,30 @@ function ciclosComProjecao(mapa) {
 // Junta o que aconteceu com o que foi projetado. Ciclo sem dado real recebe
 // null em vez de zero: zero desenharia uma linha caindo ao chão no futuro,
 // como se nada tivesse entrado, quando na verdade ainda não aconteceu.
+// A linha prevista soma o que foi digitado no editor de projeções com o que o
+// provisionamento já sabe (entradas previstas, contas fixas e parcelas), do ciclo
+// atual em diante.
 export function buildFlowSeries() {
   const reais = buildMonthlyData();
   const porCiclo = Object.fromEntries(reais.map(c => [c.name, c]));
-  const chaves = [...new Set([...reais.map(c => c.name), ...ciclosComProjecao(state.projecoes?.ciclos)])].sort();
+  const provisionado = provisionadoPorCiclo();
+  const chaves = [...new Set([
+    ...reais.map(c => c.name),
+    ...ciclosComProjecao(state.projecoes?.ciclos),
+    ...Object.keys(provisionado),
+  ])].sort();
 
   return chaves.map(chave => {
     const real = porCiclo[chave];
     const prev = projecaoDoCiclo(chave);
+    const prov = provisionado[chave];
+    const tem = prev || prov;
     return {
       name: chave,
       entradas: real ? real.entradas : null,
       gastos: real ? real.gastos : null,
-      projEntradas: prev ? Number(prev.entradas) || 0 : null,
-      projSaidas: prev ? Number(prev.saidas) || 0 : null,
+      projEntradas: tem ? (Number(prev?.entradas) || 0) + (prov?.entradas || 0) : null,
+      projSaidas: tem ? (Number(prev?.saidas) || 0) + (prov?.saidas || 0) : null,
     };
   });
 }
