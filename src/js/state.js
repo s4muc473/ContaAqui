@@ -1,7 +1,8 @@
 import { api } from './api.js';
 
 export const SCHEMA_VERSION = 6;
-export const IS_DEMO = new URLSearchParams(location.search).has('demo');
+// No servidor (Node) não há location: lá nunca é o modo de exemplo.
+export const IS_DEMO = typeof location !== 'undefined' && new URLSearchParams(location.search).has('demo');
 
 const STORAGE_KEY = IS_DEMO ? 'financeiro_data_demo' : 'financeiro_data';
 const RESERVE_COLORS = ['#7c3aed', '#0d9488', '#ea580c', '#0369a1', '#db2777'];

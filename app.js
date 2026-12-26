@@ -1,3 +1,7 @@
+// Datas do app são do horário de Brasília (ciclo, "hoje", vencimentos). Na Vercel o
+// relógio é UTC: sem isto, um lançamento às 22h cairia no dia seguinte.
+process.env.TZ = 'America/Sao_Paulo';
+
 const path = require('path');
 const express = require('express');
 const cookieParser = require('cookie-parser');

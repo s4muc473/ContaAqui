@@ -120,7 +120,9 @@ src/js/           módulos ES, carregados por src/js/main.js
 | `provisoes.js` | derivações do provisionamento (agenda, situação de dívida, vencimentos do ciclo) |
 | `projetos.js` | derivações dos projetos (movimentos, KPIs, prazo, retorno previsto) |
 | `ui-state.js` | seleções de interface (mês, reserva aberta, item em edição) |
-| `actions.js` | **todas** as mutações de dinheiro |
+| `regras.js` | **todas** as mutações de dinheiro, sem tela: rodam no navegador e no servidor (API) |
+| `efeitos.js` | o que `aviso()`/`concluir()` fazem: toast e redesenho no navegador, resposta na API |
+| `actions.js` | reexporta `regras.js`, liga os efeitos da tela e guarda o que só existe no front (ajuste histórico) |
 | `theme.js` | tema claro/escuro/automático do aparelho |
 | `charts.js` | tudo que fala com Chart.js, e a montagem dos dados dos mapas de blocos |
 | `treemap.js` | o mapa de blocos (HTML puro, sem Chart.js) |
@@ -208,7 +210,13 @@ Servidor sem documento significa conta nova: o `loadState()` começa do
 - O Express **não** serve o diretório inteiro: só `/src` e uma lista fixa de ícones; todo
   o resto cai no `index.html`. É o que impede `.env`, `server/` e `.git/` de vazarem.
 
-Regra que mantém isso navegável: **só `actions.js` muda dinheiro**. `modals.js` lê o DOM e
+Regra que mantém isso navegável: **só `regras.js` muda dinheiro** (o resto importa de
+`actions.js`, que a reexporta). `regras.js` não pode importar nada de tela (`render`,
+`ui-state`, `$`, `showToast`): o servidor a carrega no Node por `server/nucleo.js`, que
+troca o `state` global pelo do usuário com `setState()` e roda a regra **sem await no
+meio**, para nenhuma requisição se intercalar. Recusa é `aviso(msg)`, sucesso é
+`concluir(msg)`. `src/js/package.json` marca a pasta como ES module para o Node, e o
+`TZ` do servidor é `America/Sao_Paulo`, porque ciclo e "hoje" dependem do fuso. `modals.js` lê o DOM e
 delega; `render.js` só desenha. Actions validam, mostram toast em erro e retornam
 `true`/`false` — o chamador usa o retorno para fechar o modal ou limpar os campos.
 

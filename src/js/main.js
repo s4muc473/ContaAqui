@@ -16,6 +16,7 @@ import { renderAll } from './render.js';
 import { wireEvents } from './events.js';
 import { mostrarLogin, wireAuthForm, definirExigeConvite } from './auth-ui.js';
 import { iniciarPwa } from './pwa.js';
+import { ligarEfeitosDaTela } from './actions.js';
 
 async function carregarDemo() {
   const { buildDemoState } = await import('./demo-data.js');
@@ -77,6 +78,7 @@ async function abrirApp() {
 }
 
 async function init() {
+  ligarEfeitosDaTela();
   wireEvents();
   wireAuthForm(abrirApp);
   ligarIndicadorSync();
