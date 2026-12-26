@@ -27,6 +27,11 @@
       "methods": ["GET", "POST", "PUT", "PATCH", "DELETE"]
     },
     {
+      "src": "/mcp",
+      "dest": "/app.js",
+      "methods": ["GET", "POST", "DELETE"]
+    },
+    {
       "src": "/sw.js",
       "dest": "/sw.js",
       "headers": {

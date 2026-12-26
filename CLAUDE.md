@@ -175,6 +175,25 @@ quando o app passou a ser multiusuário: num aparelho compartilhado, a conta nov
 os dados de quem usou antes. Quem precisa trazer dados antigos usa a importação de
 arquivo na aba Dados, e o logout chama `limparDadosLocais()` para não deixar resíduo.
 
+### API v1 e MCP (agentes de IA)
+
+| Arquivo | Papel |
+|---|---|
+| `server/tokens.js` | acessos de API: token `myc_`, hash SHA-256, validade, permissão, registro de uso |
+| `server/routes/acessos.js` | `/api/acessos` — gestão dos acessos, **só com a sessão do navegador** |
+| `server/operacoes.js` | **catálogo único** das operações: nome, descrição, campos, permissão e regra |
+| `server/routes/v1.js` | `/api/v1` — REST gerada do catálogo (`GET /api/v1` lista tudo) |
+| `server/mcp.js` | `/mcp` — MCP (JSON-RPC, Streamable HTTP sem estado) gerado do mesmo catálogo |
+| `server/nucleo.js` | roda `regras.js` sobre o state do usuário e grava conferindo a `version` |
+
+Operação nova = uma entrada em `OPERACOES`; REST e MCP saem dela. Escritas chamam as
+regras do app, nunca mexem em saldo direto. Permissão: `ler`, `escrever` ou `excluir`
+com `modulo` (lançamentos, reservas, provisoes, projetos, categorias); ferramenta que o
+acesso não pode usar nem aparece no `tools/list`. Token só no `Authorization: Bearer`;
+o banco guarda só o hash, e o token em claro aparece uma única vez na aba API. Cookie
+não abre `/api/v1` nem `/mcp`, e token não abre `/api/acessos` nem `/api/auth`. A
+`/mcp` recusa `Origin` de outro host. `api_usos` guarda as escritas por 90 dias.
+
 ### Proteção contra abuso
 
 Os limites ficam na coleção `limites` do Mongo (TTL em `expira`), **não** na memória:
