@@ -281,6 +281,11 @@ function wireDropdowns() {
 
 export function wireEvents() {
   setTabHooks(TAB_HOOKS);
+  // O mapa de blocos calcula a divisão pela largura do momento: ao passar do
+  // layout de celular para o de desktop (ou o contrário), desenha de novo.
+  matchMedia('(min-width:1024px)').addEventListener('change', () => {
+    if ($('tabReports').classList.contains('active')) renderSelectedMonthReport();
+  });
   wireDropdowns();
   wireHeaderAndMenu();
   wireHome();

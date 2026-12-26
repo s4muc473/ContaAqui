@@ -37,7 +37,9 @@ numa chave de localStorage separada (`financeiro_data_demo`), sem tocar nos dado
 cabeçalho indica o modo e linka de volta.
 
 Não há lint nem suíte de testes. Validação é manual no navegador — e **sempre também em
-largura de celular**, já que o layout é mobile-first (`#app` com `max-width:600px`).
+largura de celular**, já que o layout é mobile-first (`#app` com `max-width:600px`). A
+partir de 1024px, `desktop.css` transforma `#app` numa grade com o menu como barra lateral
+fixa e as telas em colunas: confira as duas larguras.
 
 ## Modelo de dados
 
@@ -98,7 +100,7 @@ vivo (`import { state }`) e só `state.js` troca o valor, via `setState()`.
 app.js            servidor Express (é o handler da Vercel: module.exports = app)
 server/           backend — db, auth e rotas
 index.html        markup de todas as telas e modais (nada é criado do zero em runtime)
-src/css/          base → layout → components → screens → goals (a ordem importa: cascata)
+src/css/          base → layout → components → screens → goals → desktop (a ordem importa: cascata)
 src/js/           módulos ES, carregados por src/js/main.js
 ```
 
