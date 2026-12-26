@@ -271,10 +271,15 @@
    secundários em texto ao lado ou abaixo; listas em linhas limpas; filtro numa
    lista suspensa compacta no canto; cadastros auxiliares num botão do topo que
    abre um modal. Nada de cartões em volta de cada coisa. */
-.resumo{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.resumo-principal{display:flex;flex-direction:column;gap:8px;min-width:0}
+/* Topo: rótulo e ação compacta na mesma linha; o valor grande sozinho embaixo,
+   com a largura toda. Assim o botão nunca espreme o número no celular. */
+.resumo{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 12px}
+.resumo-principal{display:contents}
+.resumo-principal .account-label{grid-column:1;grid-row:1}
+.resumo-principal .account-balance{grid-column:1 / -1;grid-row:2}
 .resumo-principal .account-balance.negativo{color:var(--danger)}
-.resumo-acoes{display:flex;align-items:center;gap:8px}
+.resumo-acoes{grid-column:2;grid-row:1;display:flex;align-items:center;gap:8px;justify-self:end}
+.resumo-acoes .mk-btn{padding:10px 14px;font-size:13px}
 .resumo-acoes .mk-btn{white-space:nowrap}
 .resumo-itens{display:grid;grid-template-columns:1fr 1fr;gap:18px 16px;margin:22px 0 6px}
 .resumo-item{display:flex;flex-direction:column;gap:6px;min-width:0}
@@ -315,3 +320,36 @@
 .cabeca-nome{font:700 19px/1.2 var(--display);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .cabeca-meta{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cabeca .account-label{margin-top:8px}
+
+.lista-total{font-size:12.5px;font-weight:600;color:var(--muted);white-space:nowrap}
+
+/* Vencimento: a linha é o botão; a ação aparece em texto à direita. */
+.prov-l2.entre{justify-content:space-between;gap:10px}
+.linha-acao{font-size:12.5px;font-weight:700;color:var(--accent-deep);flex-shrink:0}
+.linha-feito{color:var(--ok);font-size:12px;flex-shrink:0}
+.history-date.atraso{color:var(--danger);font-weight:600}
+.linha.venc.feito .desc,.linha.venc.feito .val{color:var(--muted)}
+.linha.venc.feito:hover{background:transparent}
+
+/* Dados secundários: rótulo à esquerda, valor à direita. */
+.dados-lista{margin:14px 0 4px}
+.dado{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:11px 0;min-height:var(--touch)}
+.dado-rotulo{font-size:13.5px;color:var(--muted);white-space:nowrap}
+.dado-valor{font-size:14px;font-weight:700;white-space:nowrap;text-align:right}
+.dado-sub{font-weight:500;color:var(--muted);font-size:12.5px;margin-left:6px}
+
+/* Cabeçalho do detalhe com o lápis de editar ao lado do nome. */
+.cabeca-linha{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.cabeca-linha > div{min-width:0;flex:1}
+
+.rodape-acoes{display:flex;flex-direction:column;gap:6px;margin-top:28px}
+.rodape-acoes [hidden]{display:none}
+.link-perigo{
+  min-height:var(--touch);font-size:13.5px;font-weight:600;color:var(--danger);
+  border-radius:var(--radius-sm);transition:.12s;
+}
+.link-perigo:hover{background:var(--danger-soft)}
+.link-perigo[hidden]{display:none}
+
+/* Complemento de rótulo que some em tela estreita para não espremer o topo. */
+@media (max-width:380px){.so-largo{display:none}}

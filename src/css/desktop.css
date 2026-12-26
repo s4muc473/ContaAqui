@@ -50,14 +50,12 @@
   .modal-box{border-radius:var(--radius);padding-bottom:24px;max-height:86vh}
 }
 
-@media (min-width:1024px){
-  .proj-botoes{justify-content:flex-start}
-  .proj-botoes .mk-btn{flex:0 0 auto;min-width:140px}
-}
 
 @media (min-width:1024px){
   .resumo-itens{grid-template-columns:repeat(4,max-content);column-gap:64px}
-  .resumo-acoes{margin-left:auto}
   .indicadores{grid-template-columns:repeat(4,1fr);column-gap:24px}
+  .dados-lista{display:grid;grid-template-columns:1fr 1fr;column-gap:48px}
+  .rodape-acoes{flex-direction:row;align-items:center}
+  .rodape-acoes .mk-btn{width:auto;min-width:200px}
   #tabProjetos .account-balance,#tabProvisao .account-balance,.cabeca .account-balance{font-size:38px}
 }

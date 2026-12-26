@@ -529,33 +529,38 @@ function diaMes(data) {
   return new Date(data).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
 }
 
+// Vencimento do ciclo: a linha inteira é o botão de pagar/receber. Em cima nome e
+// valor; embaixo a data (em vermelho quando atrasou) e a ação em texto à direita.
 function itemCicloHtml(item) {
   const p = item.provisao;
   const tipo = TIPOS_PROVISAO[p.tipo];
   const entrada = p.tipo === 'ENTRADA';
   const feito = item.situacao === 'feito';
+  const atrasado = item.situacao === 'atrasado';
+  const data = diaMes(feito ? item.pagamento.date : item.vencimento);
   const quando = feito
-    ? `lançado ${diaMes(item.pagamento.date)}`
-    : `${entrada ? 'previsto' : 'vence'} ${diaMes(item.vencimento)}`;
-  const selo = feito
-    ? `<span class="prov-selo feito"><i class="fas fa-check" aria-hidden="true"></i> ${tipo.feito}</span>`
-    : item.situacao === 'atrasado'
-      ? `<span class="prov-selo atrasado">${entrada ? 'não recebido' : 'atrasado'}</span>` : '';
-
-  // Nome e valor na primeira linha, data e selo na segunda: nada quebra nem é cortado
-  // mesmo na largura de celular.
-  return `
-    <div class="prov-item${feito ? ' feito' : ''}">
+    ? `${tipo.feito.toLowerCase()} em ${data}`
+    : atrasado
+      ? `${entrada ? 'não recebido' : 'atrasado'} desde ${data}`
+      : `${entrada ? 'previsto' : 'vence'} ${data}`;
+  const valor = formatCurrency(feito ? item.pagamento.amount : item.valor);
+  const corpo = `
       <span class="history-icon ${entrada ? 'in' : 'out'}"><i class="fas fa-arrow-${entrada ? 'down' : 'up'}" aria-hidden="true"></i></span>
       <span class="prov-corpo">
         <span class="prov-l1">
           <span class="desc">${escapeHtml(p.nome)}</span>
-          <span class="val ${entrada ? 'positive' : 'negative'}">${formatCurrency(feito ? item.pagamento.amount : item.valor)}</span>
+          <span class="val ${entrada ? 'positive' : 'negative'}">${valor}</span>
         </span>
-        <span class="prov-l2"><span class="history-date">${quando}</span>${selo}</span>
-      </span>
-      ${feito ? '' : `<button class="mk-btn sm pri" data-pagar="${p.id}" aria-label="${tipo.acao}: ${escapeHtml(p.nome)}">${tipo.acao}</button>`}
-    </div>`;
+        <span class="prov-l2 entre">
+          <span class="history-date${atrasado ? ' atraso' : ''}">${quando}</span>
+          ${feito
+            ? '<span class="linha-feito"><i class="fas fa-check" aria-hidden="true"></i></span>'
+            : `<span class="linha-acao">${tipo.acao}</span>`}
+        </span>
+      </span>`;
+  return feito
+    ? `<div class="linha venc feito">${corpo}</div>`
+    : `<button class="linha venc" data-pagar="${p.id}" aria-label="${tipo.acao} ${escapeHtml(p.nome)}, ${valor}, ${quando}">${corpo}</button>`;
 }
 
 function dividaHtml(p) {
@@ -573,12 +578,9 @@ function dividaHtml(p) {
       <span class="prov-corpo">
         <span class="prov-l1">
           <span class="desc">${escapeHtml(p.nome)}</span>
-          <span class="val">${sit.quitada ? 'quitada' : 'faltam ' + formatCurrency(sit.restante)}</span>
+          <span class="val${sit.quitada ? ' positive' : ''}">${sit.quitada ? 'quitada' : formatCurrency(sit.restante)}</span>
         </span>
-        <span class="prov-l2">
-          <span class="history-date">${feito}</span>
-          <span class="prov-selo${sit.quitada ? ' feito' : ''}">${fimTexto}</span>
-        </span>
+        <span class="prov-l2"><span class="history-date">${feito} · ${fimTexto}</span></span>
         <span class="linha-barra"><span style="width:${pct}%"></span></span>
       </span>
       <i class="fas fa-chevron-right chev" aria-hidden="true"></i>
@@ -639,7 +641,7 @@ export function renderProvisoes() {
 
   const dividas = provisoes.filter(p => p.tipo === 'DIVIDA');
   const devido = totalDevido();
-  $('provDevido').textContent = dividas.length ? `${formatCurrency(devido)} no total` : '';
+  $('provDevido').textContent = dividas.length ? `faltam ${formatCurrency(devido)}` : '';
   const areaDividas = $('provDividas');
   areaDividas.innerHTML = dividas.length
     ? dividas.map(dividaHtml).join('')
@@ -814,12 +816,19 @@ export function renderProjetoDetalhe(id) {
     kpiHtml('Aportado', formatCurrency(k.aportado), k.retirado ? `${formatCurrency(k.retirado)} retirado` : 'nada retirado'),
     kpiHtml('Retornos', formatCurrency(k.retornos), `${k.qtdRetornos} ${k.qtdRetornos === 1 ? 'registro' : 'registros'}`),
     kpiHtml('Saídas', formatCurrency(k.saidas), maior ? `maior: ${escapeHtml(nomeCategoria(maior.categoryId))}` : 'nenhuma saída'),
-    kpiHtml('Duração', textoDuracao(k.duracaoMeses), k.prazoMeses !== null ? `previsto ${textoDuracao(k.prazoMeses)}` : 'sem prazo'),
-    kpiHtml('Retorno por mês', formatCurrency(k.retornoMedioMes), 'média do período'),
-    kpiHtml('Se pagou em', virada, 'ponto de virada'),
+  ].join('');
+
+  // O resto em lista: rótulo à esquerda, valor à direita, sem disputar destaque.
+  const dado = (rotulo, valor, sub) => `
+    <div class="dado"><span class="dado-rotulo">${rotulo}</span>
+      <span class="dado-valor">${valor}${sub ? `<span class="dado-sub">${sub}</span>` : ''}</span></div>`;
+  $('projetoDados').innerHTML = [
+    dado('Duração', textoDuracao(k.duracaoMeses), k.prazoMeses !== null ? `de ${textoDuracao(k.prazoMeses)}` : 'sem prazo'),
+    dado('Retorno por mês', formatCurrency(k.retornoMedioMes)),
+    dado('Se pagou em', virada),
     k.esperado > 0
-      ? kpiHtml('Esperado', `${Math.round((k.retornos / k.esperado) * 100)}%`, `de ${formatCurrency(k.esperado)}`)
-      : kpiHtml('Esperado', '—', 'sem retorno esperado'),
+      ? dado('Retorno esperado', `${Math.round((k.retornos / k.esperado) * 100)}%`, `de ${formatCurrency(k.esperado)}`)
+      : dado('Retorno esperado', 'não definido'),
   ].join('');
 
   const custos = $('projetoCustos');

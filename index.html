@@ -192,9 +192,9 @@
       <h2 class="section-title plain" id="provCicloTitulo">Neste ciclo</h2>
       <div id="provCicloLista"></div>
 
-      <div class="prov-secao">
+      <div class="lista-topo">
         <h2 class="section-title plain">Dívidas</h2>
-        <span class="prov-total" id="provDevido"></span>
+        <span class="lista-total" id="provDevido"></span>
       </div>
       <div id="provDividas"></div>
 
@@ -210,7 +210,7 @@
           <div class="account-balance" id="projCaixaTotal">R$ 0,00</div>
         </div>
         <div class="resumo-acoes">
-          <button class="mk-btn pri" id="novoProjetoBtn"><i class="fas fa-plus" aria-hidden="true"></i> Novo projeto</button>
+          <button class="mk-btn pri" id="novoProjetoBtn" aria-label="Novo projeto"><i class="fas fa-plus" aria-hidden="true"></i> Novo<span class="so-largo"> projeto</span></button>
           <button class="icon-btn" id="projCatBtn" aria-label="Categorias de projeto" title="Categorias de projeto"><i class="fas fa-tags" aria-hidden="true"></i></button>
         </div>
       </div>
@@ -235,7 +235,10 @@
     <!-- DETALHE DO PROJETO -->
     <div id="tabProjetoDetalhe" class="tab-content">
       <button class="back-btn" id="projetoVoltar"><i class="fas fa-arrow-left" aria-hidden="true"></i> Projetos</button>
-      <div id="projetoCabeca"></div>
+      <div class="cabeca-linha">
+        <div id="projetoCabeca"></div>
+        <button class="icon-btn" id="projetoEditar" aria-label="Editar projeto" title="Editar projeto"><i class="fas fa-pen" aria-hidden="true"></i></button>
+      </div>
 
       <nav class="quick-actions" id="projetoAcoesMov" aria-label="Lançamentos do projeto">
         <button data-mov="PROJ_APORTE"><span class="qa-icon save"><i class="fas fa-piggy-bank" aria-hidden="true"></i></span>Aportar</button>
@@ -244,21 +247,22 @@
         <button data-mov="PROJ_RETIRADA"><span class="qa-icon back"><i class="fas fa-hand-holding-dollar" aria-hidden="true"></i></span>Retirar</button>
       </nav>
 
-      <div class="proj-botoes">
-        <button class="mk-btn sm" id="projetoEditar"><i class="fas fa-pen" aria-hidden="true"></i> Editar</button>
-        <button class="mk-btn sm" id="projetoFinalizar"><i class="fas fa-flag-checkered" aria-hidden="true"></i> Finalizar</button>
-        <button class="mk-btn sm" id="projetoCancelar"><i class="fas fa-ban" aria-hidden="true"></i> Cancelar</button>
-        <button class="mk-btn sm" id="projetoReabrir"><i class="fas fa-rotate-left" aria-hidden="true"></i> Reabrir</button>
-      </div>
-
       <h3 class="section-title plain" id="projetoKpisTitulo">Indicadores</h3>
       <div class="resumo-itens indicadores" id="projetoKpis"></div>
+      <div class="dados-lista" id="projetoDados"></div>
 
       <h3 class="section-title plain">Saídas por categoria</h3>
       <div id="projetoCustos"></div>
 
       <h3 class="section-title plain">Lançamentos</h3>
       <div id="projetoMovs"></div>
+
+      <!-- Encerrar é raro: fica no fim da página, longe dos lançamentos do dia a dia. -->
+      <div class="rodape-acoes">
+        <button class="mk-btn block" id="projetoFinalizar"><i class="fas fa-flag-checkered" aria-hidden="true"></i> Finalizar projeto</button>
+        <button class="mk-btn block" id="projetoReabrir"><i class="fas fa-rotate-left" aria-hidden="true"></i> Reabrir projeto</button>
+        <button class="link-perigo" id="projetoCancelar">Cancelar projeto</button>
+      </div>
     </div>
 
     <!-- GUARDADO -->

@@ -265,9 +265,6 @@ span.goal-progress,span.goal-progress .bar{display:block}
 /* ---------- projetos ---------- */
 .proj-desc{font-size:13px;color:var(--muted)}
 
-.proj-botoes{display:flex;gap:8px;margin:4px 0 6px}
-.proj-botoes .mk-btn{flex:1;white-space:nowrap;min-height:var(--touch)}
-.proj-botoes .mk-btn[hidden]{display:none}
 
 /* Indicadores: dois por linha no celular, quatro no desktop. */
 
