@@ -316,6 +316,13 @@ Nova tela = `div.tab-content#tabX` no `index.html` + `<button data-tab="tabX">` 
 - Visual é **flat**: componentes não têm borda. Agrupamento é por fundo `--sunk` e
   espaçamento; dentro de um card `--sunk`, campos e botões usam `--surface`. Não
   reintroduza `border:1px solid var(--line)` em card, input, botão ou item de lista.
+- **Padrão das telas de módulo** (Projetos, Provisionamento e as próximas): o mesmo desenho
+  do Início, **sem dividir em cartões**. O número principal fica em destaque, sem caixa
+  (`.resumo` com `.account-label` + `.account-balance`), e os secundários em texto
+  (`.resumo-itens`). Listas são linhas limpas (`.linha`). Filtro de situação é uma lista
+  suspensa compacta no canto (`.lista-topo` + `.dd.dd-compacto`), não uma barra de botões.
+  Cadastro auxiliar, como categorias, fica num botão pequeno do topo que abre um modal,
+  nunca numa seção da página. Os indicadores do detalhe usam `.resumo-itens.indicadores`.
 - **Texto curto não quebra linha** (rótulo, selo, data, valor, botão), nem em 360px. Em
   linha de lista, nome e valor ficam na primeira linha e data e selos na segunda, com
   `white-space:nowrap`; só o texto digitado pelo usuário (descrição, nome de categoria)

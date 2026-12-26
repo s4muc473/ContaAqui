@@ -565,17 +565,21 @@ function dividaHtml(p) {
   const feito = sit.modo === 'PARCELAS'
     ? `${sit.pagas} de ${sit.parcelas} pagas`
     : `${formatCurrency(sit.totalPago)} pagos`;
-  const fimTexto = sit.quitada ? '✓ quitada' : fim ? `quita em ${formatMonthShort(fim)}` : 'sem previsão';
+  const fimTexto = sit.quitada ? 'quitada' : fim ? `quita em ${formatMonthShort(fim)}` : 'sem previsão';
 
   return `
-    <button class="reserve-card prov-card" data-editar-prov="${p.id}">
-      <span class="info">
-        <span class="name">${escapeHtml(p.nome)}
-          <span class="goal-badge${sit.quitada ? ' reached' : ''}">${formatCurrency(p.valor)}/mês</span>
+    <button class="linha" data-editar-prov="${p.id}">
+      <span class="history-icon out"><i class="fas fa-file-invoice-dollar" aria-hidden="true"></i></span>
+      <span class="prov-corpo">
+        <span class="prov-l1">
+          <span class="desc">${escapeHtml(p.nome)}</span>
+          <span class="val">${sit.quitada ? 'quitada' : 'faltam ' + formatCurrency(sit.restante)}</span>
         </span>
-        <span class="balance">${sit.quitada ? 'Quitada' : 'faltam ' + formatCurrency(sit.restante)}</span>
-        <span class="goal-progress"><span class="bar${sit.quitada ? ' over' : ''}" style="width:${pct}%"></span></span>
-        <span class="goal-meta"><span>${feito}</span><span>${fimTexto}</span></span>
+        <span class="prov-l2">
+          <span class="history-date">${feito}</span>
+          <span class="prov-selo${sit.quitada ? ' feito' : ''}">${fimTexto}</span>
+        </span>
+        <span class="linha-barra"><span style="width:${pct}%"></span></span>
       </span>
       <i class="fas fa-chevron-right chev" aria-hidden="true"></i>
     </button>`;
@@ -587,13 +591,15 @@ function recorrenteHtml(p) {
   const partes = [`todo dia ${p.dia}`];
   if (p.fim) partes.push(encerrada ? 'encerrada' : `até ${formatMonthShort(p.fim)}`);
   return `
-    <button class="reserve-card prov-card${encerrada ? ' encerrada' : ''}" data-editar-prov="${p.id}">
+    <button class="linha${encerrada ? ' encerrada' : ''}" data-editar-prov="${p.id}">
       <span class="history-icon ${entrada ? 'in' : 'out'}"><i class="fas fa-${entrada ? 'arrow-down' : 'repeat'}" aria-hidden="true"></i></span>
-      <span class="info">
-        <span class="name">${escapeHtml(p.nome)}</span>
-        <span class="prov-linha">${partes.join(' · ')}</span>
+      <span class="prov-corpo">
+        <span class="prov-l1">
+          <span class="desc">${escapeHtml(p.nome)}</span>
+          <span class="val ${entrada ? 'positive' : 'negative'}">${formatCurrency(p.valor)}</span>
+        </span>
+        <span class="prov-l2"><span class="history-date">${partes.join(' · ')}</span></span>
       </span>
-      <span class="val ${entrada ? 'positive' : 'negative'}">${formatCurrency(p.valor)}</span>
       <i class="fas fa-chevron-right chev" aria-hidden="true"></i>
     </button>`;
 }
@@ -694,32 +700,34 @@ function tomDe(v) {
   return v > 0.005 ? 'positive' : v < -0.005 ? 'negative' : 'neutral';
 }
 
-function projetoCardHtml(p) {
+// Linha de projeto, no mesmo desenho das listas do Início: sem caixa, nome e valor
+// em cima, prazo e resultado embaixo, barra fina até o retorno esperado.
+function projetoLinhaHtml(p) {
   const k = kpisDe(p);
   const aberto = p.situacao === 'ANDAMENTO';
   const esperado = k.esperado > 0;
   const pct = esperado ? Math.min(100, Math.round((k.retornos / k.esperado) * 100)) : 0;
-  const selo = aberto ? textoPrazo(p) : SITUACOES[p.situacao].toLowerCase();
+  const lucro = k.resultado >= -0.005;
+  const quando = aberto ? textoPrazo(p) : `${SITUACOES[p.situacao].toLowerCase()} em ${textoDuracao(k.duracaoMeses)}`;
   return `
-    <button class="reserve-card prov-card proj-card" data-projeto="${p.id}">
-      <span class="reserve-color" style="background:${p.cor}"></span>
-      <span class="info">
-        <span class="name">${escapeHtml(p.nome)} <span class="goal-badge${aberto ? '' : ' reached'}">${selo}</span></span>
-        <span class="proj-linha1">
-          <span class="balance${aberto ? '' : ' val ' + tomDe(k.resultado)}">${aberto ? formatCurrency(p.caixa) : moedaComSinal(k.resultado)}</span>
-          <span class="proj-rotulo">${aberto ? 'no caixa' : 'de resultado'}</span>
+    <button class="linha" data-projeto="${p.id}">
+      <span class="linha-marca" style="background:${p.cor}"></span>
+      <span class="prov-corpo">
+        <span class="prov-l1">
+          <span class="desc">${escapeHtml(p.nome)}</span>
+          <span class="val${aberto ? '' : ' ' + tomDe(k.resultado)}">${aberto ? formatCurrency(p.caixa) : moedaComSinal(k.resultado)}</span>
         </span>
-        ${esperado ? `<span class="goal-progress"><span class="bar${pct >= 100 ? ' over' : ''}" style="width:${pct}%"></span></span>` : ''}
-        <span class="goal-meta">
-          <span>${esperado ? `${pct}% de ${formatCurrency(k.esperado)}` : `${formatCurrency(k.retornos)} de retorno`}</span>
-          <span>${aberto ? `${k.resultado < -0.005 ? 'prejuízo' : 'lucro'} ${formatCurrency(Math.abs(k.resultado))}` : textoDuracao(k.duracaoMeses)}</span>
+        <span class="prov-l2">
+          <span class="history-date">${quando}</span>
+          ${aberto ? `<span class="prov-selo ${lucro ? 'feito' : 'atrasado'}">${lucro ? 'lucro' : 'prejuízo'} ${formatCurrency(Math.abs(k.resultado))}</span>` : ''}
         </span>
+        ${esperado && aberto ? `<span class="linha-barra"><span style="width:${pct}%"></span></span>` : ''}
       </span>
       <i class="fas fa-chevron-right chev" aria-hidden="true"></i>
     </button>`;
 }
 
-const ROTULO_FILTRO = { ANDAMENTO: 'Andamento', FINALIZADO: 'Finalizados', CANCELADO: 'Cancelados' };
+const ROTULO_FILTRO = { ANDAMENTO: 'Em andamento', FINALIZADO: 'Finalizados', CANCELADO: 'Cancelados' };
 
 export function renderProjetos() {
   const projetos = state.projetos || [];
@@ -729,11 +737,11 @@ export function renderProjetos() {
   const final = projetosPorSituacao('FINALIZADO').reduce((a, p) => a + kpisDe(p).resultado, 0);
   $('projResultadoFinal').textContent = moedaComSinal(final);
 
-  document.querySelectorAll('[data-proj-filtro]').forEach(btn => {
-    const situacao = btn.dataset.projFiltro;
-    btn.setAttribute('aria-pressed', String(situacao === ui.projetoFiltro));
-    btn.textContent = `${ROTULO_FILTRO[situacao]} (${projetosPorSituacao(situacao).length})`;
-  });
+  // Filtro de situação: lista suspensa compacta no canto, com a contagem de cada uma.
+  setDropdownOptions('ddProjFiltro', Object.keys(ROTULO_FILTRO).map(situacao => ({
+    value: situacao,
+    label: `${ROTULO_FILTRO[situacao]} (${projetosPorSituacao(situacao).length})`,
+  })), ui.projetoFiltro);
 
   const lista = $('projLista');
   const doFiltro = projetosPorSituacao(ui.projetoFiltro);
@@ -743,7 +751,7 @@ export function renderProjetos() {
       : `Nenhum projeto ${SITUACOES[ui.projetoFiltro].toLowerCase()}.`);
   } else {
     const visiveis = ui.projetosExpandidos ? doFiltro : doFiltro.slice(0, PROJETOS_VISIVEIS);
-    lista.innerHTML = visiveis.map(projetoCardHtml).join('')
+    lista.innerHTML = visiveis.map(projetoLinhaHtml).join('')
       + verMaisHtml(doFiltro.length, PROJETOS_VISIVEIS, ui.projetosExpandidos, 'data-ver-projetos');
     lista.querySelector('[data-ver-projetos]')?.addEventListener('click', () => {
       ui.projetosExpandidos = !ui.projetosExpandidos;
@@ -764,12 +772,12 @@ export function openProjetoDetalhe(id) {
   renderProjetoDetalhe(id);
 }
 
-function kpiHtml(rotulo, valor, sub, icone) {
+function kpiHtml(rotulo, valor, sub) {
   return `
-    <div class="report-card">
-      <div class="label"><i class="fas fa-${icone}" aria-hidden="true"></i> ${rotulo}</div>
-      <div class="value">${valor}</div>
-      <div class="prov-feito">${sub}</div>
+    <div class="resumo-item">
+      <span class="resumo-rotulo">${rotulo}</span>
+      <span class="resumo-valor">${valor}</span>
+      <span class="resumo-sub">${sub}</span>
     </div>`;
 }
 
@@ -781,12 +789,13 @@ export function renderProjetoDetalhe(id) {
   const inicio = new Date(p.inicio + 'T00:00:00').toLocaleDateString('pt-BR');
 
   $('projetoCabeca').innerHTML = `
-    <div class="reserve-head">
-      <span class="name"><span class="reserve-color" style="background:${p.cor}"></span>${escapeHtml(p.nome)}
+    <div class="cabeca">
+      <span class="cabeca-nome"><span class="linha-marca" style="background:${p.cor}"></span>${escapeHtml(p.nome)}
         <span class="goal-badge${aberto ? '' : ' reached'}">${SITUACOES[p.situacao].toLowerCase()}</span></span>
       ${p.descricao ? `<span class="proj-desc">${escapeHtml(p.descricao)}</span>` : ''}
-      <span class="balance">${formatCurrency(p.caixa)}</span>
-      <span class="goal-meta"><span>no caixa, desde ${inicio}</span><span>${textoPrazo(p)}</span></span>
+      <span class="account-label">Caixa</span>
+      <span class="account-balance">${formatCurrency(p.caixa)}</span>
+      <span class="cabeca-meta">desde ${inicio} · ${textoPrazo(p)}</span>
     </div>`;
 
   $('projetoAcoesMov').hidden = !aberto;
@@ -801,16 +810,16 @@ export function renderProjetoDetalhe(id) {
   const maior = k.custos[0];
   $('projetoKpis').innerHTML = [
     kpiHtml('Resultado', `<span class="val ${tomDe(k.resultado)}">${moedaComSinal(k.resultado)}</span>`,
-      k.rentabilidade !== null ? `${pctTexto(k.rentabilidade)} do aportado` : 'retornos menos saídas', 'scale-balanced'),
-    kpiHtml('Aportado', formatCurrency(k.aportado), k.retirado ? `${formatCurrency(k.retirado)} retirado` : 'nada retirado', 'piggy-bank'),
-    kpiHtml('Retornos', formatCurrency(k.retornos), `${k.qtdRetornos} ${k.qtdRetornos === 1 ? 'registro' : 'registros'}`, 'arrow-down'),
-    kpiHtml('Saídas', formatCurrency(k.saidas), maior ? `maior: ${escapeHtml(nomeCategoria(maior.categoryId))}` : 'nenhuma saída', 'arrow-up'),
-    kpiHtml('Duração', textoDuracao(k.duracaoMeses), k.prazoMeses !== null ? `previsto ${textoDuracao(k.prazoMeses)}` : 'sem prazo', 'hourglass-half'),
-    kpiHtml('Retorno por mês', formatCurrency(k.retornoMedioMes), 'média do período', 'chart-line'),
-    kpiHtml('Se pagou em', virada, 'ponto de virada', 'flag-checkered'),
+      k.rentabilidade !== null ? `${pctTexto(k.rentabilidade)} do aportado` : 'retornos menos saídas'),
+    kpiHtml('Aportado', formatCurrency(k.aportado), k.retirado ? `${formatCurrency(k.retirado)} retirado` : 'nada retirado'),
+    kpiHtml('Retornos', formatCurrency(k.retornos), `${k.qtdRetornos} ${k.qtdRetornos === 1 ? 'registro' : 'registros'}`),
+    kpiHtml('Saídas', formatCurrency(k.saidas), maior ? `maior: ${escapeHtml(nomeCategoria(maior.categoryId))}` : 'nenhuma saída'),
+    kpiHtml('Duração', textoDuracao(k.duracaoMeses), k.prazoMeses !== null ? `previsto ${textoDuracao(k.prazoMeses)}` : 'sem prazo'),
+    kpiHtml('Retorno por mês', formatCurrency(k.retornoMedioMes), 'média do período'),
+    kpiHtml('Se pagou em', virada, 'ponto de virada'),
     k.esperado > 0
-      ? kpiHtml('Esperado', `${Math.round((k.retornos / k.esperado) * 100)}%`, `de ${formatCurrency(k.esperado)}`, 'bullseye')
-      : kpiHtml('Esperado', '—', 'sem retorno esperado', 'bullseye'),
+      ? kpiHtml('Esperado', `${Math.round((k.retornos / k.esperado) * 100)}%`, `de ${formatCurrency(k.esperado)}`)
+      : kpiHtml('Esperado', '—', 'sem retorno esperado'),
   ].join('');
 
   const custos = $('projetoCustos');
@@ -822,7 +831,7 @@ export function renderProjetoDetalhe(id) {
       <div class="proj-custo">
         <span class="prov-l1"><span class="desc">${escapeHtml(nomeCategoria(c.categoryId))}</span>
           <span class="val">${formatCurrency(c.valor)}<span class="proj-pct">${Math.round((c.valor / k.saidas) * 100)}%</span></span></span>
-        <span class="goal-progress"><span class="bar" style="width:${(c.valor / topo) * 100}%;background:${corCategoria(c.categoryId)}"></span></span>
+        <span class="linha-barra"><span style="width:${(c.valor / topo) * 100}%;background:${corCategoria(c.categoryId)}"></span></span>
       </div>`).join('');
   }
 

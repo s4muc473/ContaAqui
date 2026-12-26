@@ -167,24 +167,25 @@
 
     <!-- PROVISIONAMENTO -->
     <div id="tabProvisao" class="tab-content">
-      <div class="reserve-topo">
-        <div>
-          <h2 class="section-title plain">Sobra prevista</h2>
-          <div class="saved-total-big" id="provSobra">R$ 0,00</div>
+      <div class="resumo">
+        <div class="resumo-principal">
+          <span class="account-label"><i class="fas fa-calendar-check" aria-hidden="true"></i> Sobra prevista</span>
+          <div class="account-balance" id="provSobra">R$ 0,00</div>
         </div>
-        <button class="mk-btn pri" id="novaProvisaoBtn"><i class="fas fa-plus" aria-hidden="true"></i> Nova provisão</button>
+        <div class="resumo-acoes">
+          <button class="mk-btn pri" id="novaProvisaoBtn"><i class="fas fa-plus" aria-hidden="true"></i> Nova provisão</button>
+        </div>
       </div>
-
-      <div class="report-grid prov-resumo">
-        <div class="report-card">
-          <div class="label"><i class="fas fa-arrow-down" style="color:var(--ok)" aria-hidden="true"></i> Entradas</div>
-          <div class="value" id="provEntradas">R$ 0,00</div>
-          <div class="prov-feito" id="provRecebido"></div>
+      <div class="resumo-itens">
+        <div class="resumo-item">
+          <span class="resumo-rotulo"><i class="fas fa-arrow-down" style="color:var(--ok)" aria-hidden="true"></i> Entradas</span>
+          <span class="resumo-valor" id="provEntradas">R$ 0,00</span>
+          <span class="resumo-sub" id="provRecebido"></span>
         </div>
-        <div class="report-card">
-          <div class="label"><i class="fas fa-arrow-up" style="color:var(--danger)" aria-hidden="true"></i> Saídas</div>
-          <div class="value" id="provSaidas">R$ 0,00</div>
-          <div class="prov-feito" id="provPago"></div>
+        <div class="resumo-item">
+          <span class="resumo-rotulo"><i class="fas fa-arrow-up" style="color:var(--danger)" aria-hidden="true"></i> Saídas</span>
+          <span class="resumo-valor" id="provSaidas">R$ 0,00</span>
+          <span class="resumo-sub" id="provPago"></span>
         </div>
       </div>
 
@@ -203,42 +204,32 @@
 
     <!-- PROJETOS -->
     <div id="tabProjetos" class="tab-content">
-      <div class="reserve-topo">
-        <div>
-          <h2 class="section-title plain">Caixa dos projetos</h2>
-          <div class="saved-total-big" id="projCaixaTotal">R$ 0,00</div>
+      <div class="resumo">
+        <div class="resumo-principal">
+          <span class="account-label"><i class="fas fa-seedling" aria-hidden="true"></i> Caixa dos projetos</span>
+          <div class="account-balance" id="projCaixaTotal">R$ 0,00</div>
         </div>
-        <button class="mk-btn pri" id="novoProjetoBtn"><i class="fas fa-plus" aria-hidden="true"></i> Novo projeto</button>
-      </div>
-
-      <div class="report-grid proj-resumo">
-        <div class="report-card">
-          <div class="label"><i class="fas fa-seedling" aria-hidden="true"></i> Em andamento</div>
-          <div class="value" id="projQtdAndamento">0</div>
-        </div>
-        <div class="report-card">
-          <div class="label"><i class="fas fa-flag-checkered" aria-hidden="true"></i> Resultado final</div>
-          <div class="value" id="projResultadoFinal">R$ 0,00</div>
+        <div class="resumo-acoes">
+          <button class="mk-btn pri" id="novoProjetoBtn"><i class="fas fa-plus" aria-hidden="true"></i> Novo projeto</button>
+          <button class="icon-btn" id="projCatBtn" aria-label="Categorias de projeto" title="Categorias de projeto"><i class="fas fa-tags" aria-hidden="true"></i></button>
         </div>
       </div>
+      <div class="resumo-itens">
+        <div class="resumo-item">
+          <span class="resumo-rotulo">Em andamento</span>
+          <span class="resumo-valor" id="projQtdAndamento">0</span>
+        </div>
+        <div class="resumo-item">
+          <span class="resumo-rotulo">Resultado dos finalizados</span>
+          <span class="resumo-valor" id="projResultadoFinal">R$ 0,00</span>
+        </div>
+      </div>
 
-      <div class="tema-toggle proj-filtro" role="group" aria-label="Situação dos projetos">
-        <button type="button" data-proj-filtro="ANDAMENTO" aria-pressed="true">Andamento</button>
-        <button type="button" data-proj-filtro="FINALIZADO" aria-pressed="false">Finalizados</button>
-        <button type="button" data-proj-filtro="CANCELADO" aria-pressed="false">Cancelados</button>
+      <div class="lista-topo">
+        <h2 class="section-title plain">Projetos</h2>
+        <div class="dd dd-compacto" id="ddProjFiltro"></div>
       </div>
       <div id="projLista"></div>
-
-      <div class="config-block proj-cats">
-        <h4><i class="fas fa-tags" aria-hidden="true"></i> Categorias de projeto</h4>
-        <div class="desc">Só aparecem nos projetos. Nos lançamentos de projeto, as categorias do sistema também podem ser usadas.</div>
-        <div class="config-row cat-nova">
-          <input type="text" id="projCatNome" placeholder="Ex.: insumos, venda da safra" maxlength="30" aria-label="Nome da nova categoria de projeto">
-          <div class="dd" id="ddProjCatTipo"></div>
-          <button id="projCatCriar"><i class="fas fa-plus" aria-hidden="true"></i> Criar</button>
-        </div>
-        <div id="projCatLista"></div>
-      </div>
     </div>
 
     <!-- DETALHE DO PROJETO -->
@@ -261,7 +252,7 @@
       </div>
 
       <h3 class="section-title plain" id="projetoKpisTitulo">Indicadores</h3>
-      <div class="proj-kpis" id="projetoKpis"></div>
+      <div class="resumo-itens indicadores" id="projetoKpis"></div>
 
       <h3 class="section-title plain">Saídas por categoria</h3>
       <div id="projetoCustos"></div>
@@ -522,6 +513,22 @@
           <button id="projModalCancelar">Cancelar</button>
           <button id="projModalExcluir" class="danger"><i class="fas fa-trash" aria-hidden="true"></i> Excluir</button>
           <button id="projModalSalvar" class="primary">Salvar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-mask" id="modalProjCats">
+      <div class="modal-box">
+        <h3><i class="fas fa-tags" aria-hidden="true"></i> Categorias de projeto</h3>
+        <p class="modal-sub">Só aparecem nos projetos. Nos lançamentos, as categorias do sistema também podem ser usadas.</p>
+        <div class="config-row cat-nova proj-cat-nova">
+          <input type="text" id="projCatNome" placeholder="Ex.: insumos, venda da safra" maxlength="30" aria-label="Nome da nova categoria de projeto">
+          <div class="dd" id="ddProjCatTipo"></div>
+          <button id="projCatCriar"><i class="fas fa-plus" aria-hidden="true"></i> Criar</button>
+        </div>
+        <div id="projCatLista"></div>
+        <div class="modal-actions">
+          <button id="projCatFechar">Fechar</button>
         </div>
       </div>
     </div>

@@ -51,7 +51,13 @@
 }
 
 @media (min-width:1024px){
-  .proj-kpis{grid-template-columns:repeat(4,1fr)}
   .proj-botoes{justify-content:flex-start}
   .proj-botoes .mk-btn{flex:0 0 auto;min-width:140px}
+}
+
+@media (min-width:1024px){
+  .resumo-itens{grid-template-columns:repeat(4,max-content);column-gap:64px}
+  .resumo-acoes{margin-left:auto}
+  .indicadores{grid-template-columns:repeat(4,1fr);column-gap:24px}
+  #tabProjetos .account-balance,#tabProvisao .account-balance,.cabeca .account-balance{font-size:38px}
 }

@@ -139,13 +139,11 @@ function wireHome() {
 
 function wireProjetos() {
   on('novoProjetoBtn', 'click', () => openProjetoModal(null));
-  document.querySelectorAll('[data-proj-filtro]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      ui.projetoFiltro = btn.dataset.projFiltro;
-      ui.projetosExpandidos = false;
-      renderProjetos();
-    });
+  on('projCatBtn', 'click', () => {
+    $('modalProjCats').classList.add('open');
+    $('projCatNome').focus();
   });
+  on('projCatFechar', 'click', () => closeModal('modalProjCats'));
   on('projCatCriar', 'click', () => {
     const tipo = getDropdownValue('ddProjCatTipo') || 'EXPENSE';
     if (createCategory($('projCatNome').value.trim(), tipo, 'PROJETO')) $('projCatNome').value = '';
@@ -365,6 +363,14 @@ function wireDropdowns() {
   initDropdown('ddMovConta', { placeholder: 'Escolha' });
   initDropdown('ddEncDestino', { placeholder: 'Escolha' });
   initDropdown('ddProjCatTipo', { placeholder: 'Tipo' });
+  initDropdown('ddProjFiltro', {
+    placeholder: 'Situação',
+    onChange: value => {
+      ui.projetoFiltro = value;
+      ui.projetosExpandidos = false;
+      renderProjetos();
+    },
+  });
   setDropdownOptions('ddProjCatTipo', [
     { value: 'EXPENSE', label: 'Saída' },
     { value: 'ENTRY', label: 'Entrada' },
