@@ -69,9 +69,14 @@ async function executar(userId, operar) {
       aviso: msg => { if (!erro) erro = msg; },
       concluir: msg => { mensagem = msg; },
     });
-    const retorno = operar(m, m.estado.state);
-    const final = m.estado.state;
-    m.efeitos.configurarEfeitos({ aviso: () => {}, concluir: () => {} });
+    let retorno;
+    let final;
+    try {
+      retorno = operar(m, m.estado.state);
+      final = m.estado.state;
+    } finally {
+      m.efeitos.configurarEfeitos({ aviso: () => {}, concluir: () => {} });
+    }
 
     if (erro || retorno === false || retorno === null) {
       throw new ErroRegra(erro || 'Operação recusada');
