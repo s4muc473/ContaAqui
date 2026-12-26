@@ -86,8 +86,12 @@ function verMaisHtml(total, limite, expandida, atributo) {
   </button>`;
 }
 
-function emptyState(icon, text) {
-  return `<div class="empty-state"><i class="fas fa-${icon}"></i>${text}</div>`;
+// Aviso de lista vazia, sem caixa. Com `acao`, mostra o botão que resolve o vazio.
+function emptyState(icon, text, acao) {
+  const botao = acao
+    ? `<button class="mk-btn pri" data-vazio-acao="${acao.id}"><i class="fas fa-plus" aria-hidden="true"></i> ${acao.rotulo}</button>`
+    : '';
+  return `<div class="empty-state"><i class="fas fa-${icon}" aria-hidden="true"></i><p>${text}</p>${botao}</div>`;
 }
 
 export function renderAll() {
@@ -736,8 +740,12 @@ export function renderProjetos() {
   const ativos = projetosPorSituacao('ANDAMENTO');
   $('projCaixaTotal').textContent = formatCurrency(ativos.reduce((a, p) => a + p.caixa, 0));
   $('projQtdAndamento').textContent = String(ativos.length);
-  const final = projetosPorSituacao('FINALIZADO').reduce((a, p) => a + kpisDe(p).resultado, 0);
+  const finalizados = projetosPorSituacao('FINALIZADO');
+  const final = finalizados.reduce((a, p) => a + kpisDe(p).resultado, 0);
   $('projResultadoFinal').textContent = moedaComSinal(final);
+  $('projFinalSub').textContent = finalizados.length
+    ? `resultado de ${finalizados.length} ${finalizados.length === 1 ? 'projeto' : 'projetos'}` : 'nenhum ainda';
+  $('projAndamentoSub').textContent = ativos.length ? 'com caixa aberto' : 'nenhum agora';
 
   // Filtro de situação: lista suspensa compacta no canto, com a contagem de cada uma.
   setDropdownOptions('ddProjFiltro', Object.keys(ROTULO_FILTRO).map(situacao => ({
@@ -748,9 +756,11 @@ export function renderProjetos() {
   const lista = $('projLista');
   const doFiltro = projetosPorSituacao(ui.projetoFiltro);
   if (!doFiltro.length) {
-    lista.innerHTML = emptyState('seedling', !projetos.length
-      ? 'Nenhum projeto ainda. Crie o primeiro em Novo projeto: uma plantação, uma criação, uma reforma para vender ou um CDI.'
-      : `Nenhum projeto ${SITUACOES[ui.projetoFiltro].toLowerCase()}.`);
+    lista.innerHTML = !projetos.length
+      ? emptyState('seedling', 'Nenhum projeto ainda. Pode ser uma plantação, uma criação, uma reforma para vender ou um CDI.',
+        { id: 'novoProjetoBtn', rotulo: 'Criar projeto' })
+      : emptyState('seedling', `Nenhum projeto ${SITUACOES[ui.projetoFiltro].toLowerCase()}.`);
+    lista.querySelector('[data-vazio-acao]')?.addEventListener('click', () => $('novoProjetoBtn').click());
   } else {
     const visiveis = ui.projetosExpandidos ? doFiltro : doFiltro.slice(0, PROJETOS_VISIVEIS);
     lista.innerHTML = visiveis.map(projetoLinhaHtml).join('')

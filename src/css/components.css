@@ -163,10 +163,11 @@
 .val.neutral{color:var(--muted)}
 
 .empty-state{
-  padding:40px 24px;text-align:center;color:var(--muted);font-size:13.5px;
-  background:var(--sunk);border-radius:var(--radius);
+  padding:32px 8px;text-align:center;color:var(--muted);font-size:13.5px;line-height:1.5;
+  display:flex;flex-direction:column;align-items:center;gap:16px;
 }
-.empty-state i{font-size:26px;display:block;margin-bottom:10px;opacity:.6}
+.empty-state i{font-size:24px;opacity:.6}
+.empty-state p{margin:0;max-width:34ch}
 
 .filter-group{display:flex;gap:6px;margin-bottom:14px;overflow-x:auto;padding-bottom:4px}
 .filter-group button{
@@ -273,15 +274,16 @@
    abre um modal. Nada de cartões em volta de cada coisa. */
 /* Topo: rótulo e ação compacta na mesma linha; o valor grande sozinho embaixo,
    com a largura toda. Assim o botão nunca espreme o número no celular. */
-.resumo{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 12px}
+.resumo{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px;row-gap:4px}
 .resumo-principal{display:contents}
 .resumo-principal .account-label{grid-column:1;grid-row:1}
 .resumo-principal .account-balance{grid-column:1 / -1;grid-row:2}
 .resumo-principal .account-balance.negativo{color:var(--danger)}
-.resumo-acoes{grid-column:2;grid-row:1;display:flex;align-items:center;gap:8px;justify-self:end}
-.resumo-acoes .mk-btn{padding:10px 14px;font-size:13px}
+.resumo-acoes{grid-column:2;grid-row:1;display:flex;align-items:center;gap:12px;justify-self:end}
+.icon-btn.pri{background:var(--accent);color:var(--accent-ink)}
+.icon-btn.pri:hover{background:var(--accent);color:var(--accent-ink);filter:brightness(.94)}
 .resumo-acoes .mk-btn{white-space:nowrap}
-.resumo-itens{display:grid;grid-template-columns:1fr 1fr;gap:18px 16px;margin:22px 0 6px}
+.resumo-itens{display:grid;grid-template-columns:1fr 1fr;gap:24px 16px;margin:24px 0 0}
 .resumo-item{display:flex;flex-direction:column;gap:6px;min-width:0}
 .resumo-rotulo{
   font:600 11px/1 var(--body);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);
@@ -292,11 +294,11 @@
 .resumo-sub{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .resumo-sub:empty{display:none}
 
-.lista-topo{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:24px 0 6px}
+.lista-topo{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:32px 0 8px}
 .lista-topo .section-title{margin:0}
 .dd-compacto{flex:0 0 auto}
 .dd-compacto .dd-btn{
-  width:auto;min-height:var(--touch);padding:8px 10px 8px 12px;background:transparent;
+  width:auto;min-height:var(--touch);padding:8px 0 8px 12px;background:transparent;
   font-size:13px;font-weight:600;color:var(--muted);gap:6px;
 }
 .dd-compacto .dd-btn:hover{background:var(--sunk);color:var(--ink)}
@@ -351,5 +353,4 @@
 .link-perigo:hover{background:var(--danger-soft)}
 .link-perigo[hidden]{display:none}
 
-/* Complemento de rótulo que some em tela estreita para não espremer o topo. */
-@media (max-width:380px){.so-largo{display:none}}
+.resumo-itens + .section-title{margin-top:32px}

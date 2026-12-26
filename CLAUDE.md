@@ -323,6 +323,11 @@ Nova tela = `div.tab-content#tabX` no `index.html` + `<button data-tab="tabX">` 
   suspensa compacta no canto (`.lista-topo` + `.dd.dd-compacto`), não uma barra de botões.
   Cadastro auxiliar, como categorias, fica num botão pequeno do topo que abre um modal,
   nunca numa seção da página. Os indicadores do detalhe usam `.resumo-itens.indicadores`.
+  As ações do topo são círculos `.icon-btn` de 44px (o principal com `.pri`), na linha do
+  rótulo, alinhados à direita na mesma coluna dos ícones do cabeçalho; o valor fica
+  sozinho na linha de baixo. Espaçamento em escala fixa: 24px entre blocos do resumo,
+  32px antes de cada lista. Lista vazia é `.empty-state` sem caixa, com o botão que
+  resolve o vazio (`emptyState(icone, texto, { id, rotulo })`).
 - **Texto curto não quebra linha** (rótulo, selo, data, valor, botão), nem em 360px. Em
   linha de lista, nome e valor ficam na primeira linha e data e selos na segunda, com
   `white-space:nowrap`; só o texto digitado pelo usuário (descrição, nome de categoria)
