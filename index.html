@@ -20,6 +20,14 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script>
+    // Aplica o tema antes do primeiro desenho (mesma regra de src/js/theme.js).
+    try {
+      var t = localStorage.getItem('mycoin_tema');
+      if (t !== 'claro' && t !== 'escuro') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro';
+      document.documentElement.dataset.tema = t;
+    } catch (e) {}
+  </script>
   <link rel="stylesheet" href="src/css/base.css">
   <link rel="stylesheet" href="src/css/layout.css">
   <link rel="stylesheet" href="src/css/components.css">
@@ -70,6 +78,7 @@
         <strong id="profileName">Olá!</strong>
       </div>
       <span class="sync" id="syncStatus" hidden></span>
+      <button class="icon-btn" id="temaBtn" aria-label="Mudar o tema"><i class="fas fa-moon" aria-hidden="true"></i></button>
       <button class="icon-btn" id="settingsBtn" aria-label="Configurações"><i class="fas fa-gear"></i></button>
       <button class="icon-btn" id="menuToggle" aria-label="Abrir menu"><i class="fas fa-bars"></i></button>
     </header>
@@ -244,6 +253,16 @@
           <span class="color-hex" id="settingsColorHex">#16a34a</span>
         </div>
         <button class="mk-btn pri block" id="settingsProfileSave"><i class="fas fa-check"></i> Salvar perfil</button>
+      </div>
+
+      <div class="config-block">
+        <h4><i class="fas fa-circle-half-stroke"></i> Aparência</h4>
+        <div class="desc" id="temaDesc">Tema da tela. Vale só para este aparelho.</div>
+        <div class="tema-toggle" role="group" aria-labelledby="temaDesc">
+          <button type="button" data-tema-opcao="claro"><i class="fas fa-sun" aria-hidden="true"></i> Claro</button>
+          <button type="button" data-tema-opcao="escuro"><i class="fas fa-moon" aria-hidden="true"></i> Escuro</button>
+          <button type="button" data-tema-opcao="auto"><i class="fas fa-circle-half-stroke" aria-hidden="true"></i> Automático</button>
+        </div>
       </div>
 
       <div class="config-block" id="contaBlock" hidden>

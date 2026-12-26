@@ -1,11 +1,12 @@
 :root{
   --accent:#16a34a;
   --accent-ink:#ffffff;
-  --accent-soft:color-mix(in srgb, var(--accent) 13%, #ffffff);
+  /* Tons derivados da cor do usuário: misturados com a superfície, valem nos dois temas. */
+  --accent-soft:color-mix(in srgb, var(--accent) 13%, var(--surface));
   --accent-deep:color-mix(in srgb, var(--accent) 82%, #000000);
 
   --bg:#f4f7f3; --surface:#ffffff; --sunk:#f1f4ee; --sunk-deep:#e7ece2;
-  --ink:#1a1f1a; --muted:#5e6b5c; --line:#e6ebe1;
+  --ink:#1a1f1a; --muted:#5e6b5c; --line:#e6ebe1; --grade:#e1e7dd;
 
   --ok:#15803d;     --ok-soft:#dcfce7;
   --danger:#dc2626; --danger-soft:#fee2e2;
@@ -14,12 +15,32 @@
   --violet:#7c3aed; --violet-soft:#f3e8ff;
 
   --shadow:0 8px 30px rgba(20,60,30,.10);
+  --scrim:color-mix(in srgb, #1a1f1a 45%, transparent);
   --display:'Bricolage Grotesque',system-ui,sans-serif;
   --body:'IBM Plex Sans',system-ui,sans-serif;
   --mono:'IBM Plex Mono',ui-monospace,monospace;
   --radius:16px; --radius-sm:12px;
   --touch:44px;
   color-scheme:light;
+}
+
+/* Tema escuro: escolhido em Configurações (data-tema no <html>, aplicado antes do
+   primeiro desenho por um script no <head>). Só troca tokens: componente nenhum
+   deve ter cor própria de tema. */
+:root[data-tema="escuro"]{
+  --bg:#0e1310; --surface:#151b17; --sunk:#1d2520; --sunk-deep:#28322b;
+  --ink:#e4ebe5; --muted:#9caa9e; --line:#2a342d; --grade:#2b352e;
+  --accent-deep:color-mix(in srgb, var(--accent) 50%, #ffffff);
+
+  --ok:#4ade80;     --ok-soft:#14301f;
+  --danger:#f87171; --danger-soft:#3a1717;
+  --warn:#fbbf24;   --warn-soft:#352a0e;
+  --info:#38bdf8;   --info-soft:#0d2a38;
+  --violet:#a78bfa; --violet-soft:#251c40;
+
+  --shadow:0 8px 30px rgba(0,0,0,.45);
+  --scrim:rgba(0,0,0,.62);
+  color-scheme:dark;
 }
 
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}

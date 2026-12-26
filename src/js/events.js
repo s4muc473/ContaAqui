@@ -18,7 +18,10 @@ import {
   renderGoalsChart,
   renderGrowthChart,
   renderReserveDetailChart,
+  renderAllCharts,
+  aplicarTemaGraficos,
 } from './charts.js';
+import { alternarTema, definirTema, iniciarTema } from './theme.js';
 import {
   createCategory,
   setCycleDay,
@@ -281,6 +284,22 @@ function wireDropdowns() {
 
 export function wireEvents() {
   setTabHooks(TAB_HOOKS);
+
+  on('temaBtn', 'click', alternarTema);
+  document.querySelectorAll('[data-tema-opcao]').forEach(btn => {
+    btn.addEventListener('click', () => definirTema(btn.dataset.temaOpcao));
+  });
+  // Os gráficos guardam as cores de quando foram criados: ao trocar o tema,
+  // redesenha os da tela aberta. Sem saveState: tema não é dado da conta.
+  window.addEventListener('mycoin:tema', () => {
+    aplicarTemaGraficos();
+    renderAllCharts();
+    if ($('tabReports').classList.contains('active')) renderSelectedMonthReport();
+    if ($('tabReserveDetail').classList.contains('active') && ui.currentReserveId) {
+      renderReserveDetailChart(ui.currentReserveId);
+    }
+  });
+  iniciarTema();
   // O mapa de blocos calcula a divisão pela largura do momento: ao passar do
   // layout de celular para o de desktop (ou o contrário), desenha de novo.
   matchMedia('(min-width:1024px)').addEventListener('change', () => {

@@ -194,7 +194,7 @@
 
 /* ---------- modais ---------- */
 .modal-mask{
-  position:fixed;inset:0;background:color-mix(in srgb,var(--ink) 48%,transparent);
+  position:fixed;inset:0;background:var(--scrim);
   z-index:1500;display:none;align-items:flex-end;justify-content:center;
 }
 .modal-mask.open{display:flex}

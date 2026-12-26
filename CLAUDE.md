@@ -112,6 +112,7 @@ src/js/           módulos ES, carregados por src/js/main.js
 | `selectors.js` | derivações do state (agregados por ciclo, por categoria, progresso de meta) |
 | `ui-state.js` | seleções de interface (mês, reserva aberta, item em edição) |
 | `actions.js` | **todas** as mutações de dinheiro |
+| `theme.js` | tema claro/escuro/automático do aparelho |
 | `charts.js` | tudo que fala com Chart.js, e a montagem dos dados dos mapas de blocos |
 | `treemap.js` | o mapa de blocos (HTML puro, sem Chart.js) |
 | `dropdown.js` | o select customizado (nenhum `<select>` nativo na interface) |
@@ -257,6 +258,13 @@ Nova tela = `div.tab-content#tabX` no `index.html` + `<button data-tab="tabX">` 
   qualquer cor num `input[type=color]`, então **nunca** escreva texto sobre `--accent`
   com uma cor fixa: use `--accent-ink`, que `renderProfile()` calcula com `readableInk()`
   para manter contraste.
+- **Tema claro/escuro**: `:root[data-tema="escuro"]` em `base.css` só troca tokens, então
+  componente nenhum pode ter cor fixa de fundo, texto ou linha — use o token (há
+  `--grade` para linhas de gráfico e `--scrim` para o fundo de modal). O tema é do
+  aparelho (`localStorage` `mycoin_tema`: `claro`, `escuro` ou `auto`), não da conta, e
+  `src/js/theme.js` e o script no `<head>` do `index.html` precisam aplicar a mesma regra.
+  Os gráficos leem as cores ao serem criados via `cor('--token')` em `charts.js`, e
+  redesenham no evento `mycoin:tema`.
 - Visual é **flat**: componentes não têm borda. Agrupamento é por fundo `--sunk` e
   espaçamento; dentro de um card `--sunk`, campos e botões usam `--surface`. Não
   reintroduza `border:1px solid var(--line)` em card, input, botão ou item de lista.

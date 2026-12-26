@@ -38,13 +38,13 @@
 .demo-badge[hidden]{display:none}
 
 .menu-overlay{
-  position:fixed;inset:0;background:color-mix(in srgb,var(--ink) 42%,transparent);
+  position:fixed;inset:0;background:var(--scrim);
   z-index:1400;display:none;justify-content:flex-end;
 }
 .menu-overlay.open{display:flex}
 .menu-panel{
   background:var(--surface);width:280px;height:100%;padding:24px 20px;
-  box-shadow:-8px 0 30px rgba(20,60,30,.12);display:flex;flex-direction:column;gap:4px;
+  box-shadow:var(--shadow);display:flex;flex-direction:column;gap:4px;
   padding-top:calc(24px + env(safe-area-inset-top,0px));
   padding-bottom:calc(24px + env(safe-area-inset-bottom,0px));
   overflow-y:auto;

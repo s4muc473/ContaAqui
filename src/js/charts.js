@@ -38,7 +38,17 @@ function rankingColorido(totals) {
   }
   return lista.map((t, i) => ({ ...t, color: PALETA_RANKING[i] }));
 }
-const GRID = '#e1e7dd';
+// Cores de apoio vêm dos tokens do CSS, para acompanhar o tema claro/escuro.
+// Lidas na hora de desenhar; ao trocar o tema os gráficos são recriados.
+function cor(token) {
+  return getComputedStyle(document.documentElement).getPropertyValue(token).trim();
+}
+
+// Texto e linhas padrão do Chart.js (eixos, legenda) seguem o tema.
+export function aplicarTemaGraficos() {
+  Chart.defaults.color = cor('--muted');
+  Chart.defaults.borderColor = cor('--grade');
+}
 const MONO = { size: 10, family: 'IBM Plex Mono' };
 
 function shortCurrency(v) {
@@ -86,7 +96,7 @@ const valorNaBarra = {
     const horizontal = chart.options.indexAxis === 'y';
     ctx.save();
     ctx.font = '600 11px "IBM Plex Mono", monospace';
-    ctx.fillStyle = getComputedStyle(chart.canvas).getPropertyValue('--ink').trim() || '#1a1f1a';
+    ctx.fillStyle = cor('--ink');
     chart.data.datasets.forEach((ds, i) => {
       chart.getDatasetMeta(i).data.forEach((bar, j) => {
         const v = ds.data[j];
@@ -122,8 +132,8 @@ function descreverVariacao(v) {
 
 // Gastar mais é ruim e receber mais é bom: a cor segue o efeito, não o sentido.
 function corVariacao(v, tipo) {
-  if (v.novo || !v.pct) return '#5e6b5c';
-  return (v.pct > 0) === (tipo === 'ENTRY') ? '#15803d' : '#dc2626';
+  if (v.novo || !v.pct) return cor('--muted');
+  return (v.pct > 0) === (tipo === 'ENTRY') ? cor('--ok') : cor('--danger');
 }
 
 // Escreve a variação acima de cada barra. Rótulo que cairia sobre outro sobe até
@@ -140,7 +150,7 @@ const variacaoNaBarra = {
     ctx.textBaseline = 'bottom';
     ctx.lineWidth = 3;
     ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#ffffff';
+    ctx.strokeStyle = cor('--surface');
     chart.getDatasetMeta(0).data.forEach((barra, i) => {
       const v = opts.serie[i].variacao;
       if (!v) return;
@@ -183,13 +193,13 @@ function baseOptions({ legend = true, money = true, horizontal = false } = {}) {
     scales: {
       y: {
         beginAtZero: true,
-        grid: { color: GRID, drawTicks: false },
+        grid: { color: cor('--grade'), drawTicks: false },
         border: { display: false },
         ticks: { font: MONO, padding: 6, maxTicksLimit: 5, callback: shortCurrency },
       },
       x: {
         grid: { display: false },
-        border: { color: GRID },
+        border: { color: cor('--grade') },
         ticks: { font: { size: 10 }, maxRotation: 0, autoSkipPadding: 12 },
       },
     },
@@ -374,14 +384,14 @@ export function renderBalanceBarsChart(data) {
       scales: {
         y: {
           grid: {
-            color: ctx => (ctx.tick.value === 0 ? '#1a1f1a' : GRID),
+            color: ctx => (ctx.tick.value === 0 ? cor('--ink') : cor('--grade')),
             lineWidth: ctx => (ctx.tick.value === 0 ? 1.5 : 1),
             drawTicks: false,
           },
           border: { display: false },
           ticks: { font: MONO, padding: 6, maxTicksLimit: 5, callback: v => (v > 0 ? '+' : '') + shortCurrency(v) },
         },
-        x: { grid: { display: false }, border: { color: GRID }, ticks: { font: { size: 10 }, maxRotation: 0, autoSkipPadding: 8 } },
+        x: { grid: { display: false }, border: { color: cor('--grade') }, ticks: { font: { size: 10 }, maxRotation: 0, autoSkipPadding: 8 } },
       },
     },
     plugins: [valorNaBarra],
