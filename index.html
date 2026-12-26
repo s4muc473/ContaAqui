@@ -112,13 +112,12 @@
         <button id="actRescue"><span class="qa-icon back"><i class="fas fa-hand-holding-dollar"></i></span>Resgatar</button>
       </nav>
 
-      <h2 class="section-title plain">Total guardado</h2>
-      <button class="saved-row" id="savedRow">
-        <span class="saved-value" id="savedTotal">R$ 0,00</span>
-        <span class="saved-link">ver reservas <i class="fas fa-chevron-right"></i></span>
-      </button>
-
-      <div class="report-grid">
+      <div class="report-grid home-resumo">
+        <button class="report-card saved-card" id="savedRow">
+          <span class="label"><i class="fas fa-piggy-bank" style="color:var(--violet)"></i> Total guardado</span>
+          <span class="saved-link">ver reservas <i class="fas fa-chevron-right" aria-hidden="true"></i></span>
+          <span class="value" id="savedTotal">R$ 0,00</span>
+        </button>
         <div class="report-card">
           <div class="label"><i class="fas fa-arrow-down" style="color:var(--ok)"></i> Entradas do ciclo</div>
           <div class="value" id="totalEntries">R$ 0,00</div>
@@ -153,14 +152,15 @@
 
     <!-- GUARDADO -->
     <div id="tabReserve" class="tab-content">
-      <h2 class="section-title plain">Total guardado</h2>
-      <div class="saved-total-big" id="reserveTotal">R$ 0,00</div>
+      <div class="reserve-topo">
+        <div>
+          <h2 class="section-title plain">Total guardado</h2>
+          <div class="saved-total-big" id="reserveTotal">R$ 0,00</div>
+        </div>
+        <button class="mk-btn pri" id="newReserveBtn"><i class="fas fa-plus" aria-hidden="true"></i> Nova reserva</button>
+      </div>
 
       <div id="reserveArea"></div>
-
-      <button class="mk-btn block" id="newReserveBtn" style="margin:14px 0 18px">
-        <i class="fas fa-plus"></i> Nova reserva
-      </button>
 
       <div class="chart-container">
         <div class="chart-title"><i class="fas fa-bullseye"></i> Acompanhamento de metas</div>
@@ -201,7 +201,7 @@
     <div id="tabReports" class="tab-content">
       <h2 class="section-title plain">Fluxo mensal</h2>
       <div class="month-filter-row">
-        <label for="ddMonthFilter-btn"><i class="far fa-calendar-alt"></i> Mês</label>
+        <label class="sr-only" for="ddMonthFilter-btn">Mês</label>
         <div class="dd" id="ddMonthFilter"></div>
       </div>
       <div id="reportsContainer"></div>
@@ -288,8 +288,8 @@
       <div class="config-block">
         <h4><i class="fas fa-tags"></i> Categorias</h4>
         <div class="desc">Classifique entradas e saídas para ver relatórios por categoria.</div>
-        <div class="config-row">
-          <input type="text" id="settingsCatName" placeholder="Nome da categoria" maxlength="30">
+        <div class="config-row cat-nova">
+          <input type="text" id="settingsCatName" placeholder="Nome da categoria" maxlength="30" aria-label="Nome da nova categoria">
           <div class="dd" id="ddCatType"></div>
           <button id="settingsCatSave"><i class="fas fa-plus"></i> Criar</button>
         </div>

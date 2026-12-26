@@ -100,12 +100,17 @@ export function buildReserveCycleSeries(reserveId, cycles) {
   });
 }
 
+// Lançamento sem categoria, ou com uma que foi excluída, conta como "Sem categoria".
+function chaveCategoria(t) {
+  return t.categoryId && getCategoryById(t.categoryId) ? t.categoryId : '__none__';
+}
+
 export function buildCategoryTotals(monthKey, type) {
   const totals = {};
   state.transactions.forEach(t => {
     if (t.type !== type) return;
     if (getFinancialCycle(new Date(t.date)) !== monthKey) return;
-    const catId = t.categoryId || '__none__';
+    const catId = chaveCategoria(t);
     totals[catId] = (totals[catId] || 0) + t.amount;
   });
   return Object.keys(totals).map(catId => {
@@ -119,7 +124,7 @@ export function buildCategoryTotals(monthKey, type) {
 export function buildCategorySeries(ids, type) {
   const porCiclo = {};
   state.transactions.forEach(t => {
-    if (t.type !== type || !ids.includes(t.categoryId || '__none__')) return;
+    if (t.type !== type || !ids.includes(chaveCategoria(t))) return;
     const ciclo = getFinancialCycle(new Date(t.date));
     porCiclo[ciclo] = (porCiclo[ciclo] || 0) + t.amount;
   });

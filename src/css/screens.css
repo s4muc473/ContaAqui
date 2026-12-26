@@ -92,15 +92,19 @@
 }
 .config-row > button:hover{filter:brightness(.94)}
 
-.category-item{display:flex;align-items:center;gap:10px;padding:9px 0}
+.cat-nova input{flex:1 1 100%}
+.category-item{display:flex;align-items:center;gap:4px;min-height:var(--touch)}
+.category-item.editando{gap:8px;padding:4px 0}
+.category-item.editando input{flex:1;min-width:0;background:var(--surface);min-height:40px;padding:8px 12px}
 .cat-left{display:flex;align-items:center;gap:9px;flex:1;min-width:0}
 .cat-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
 .cat-name{font-weight:500;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cat-type{font-size:12px;color:var(--muted);font-family:var(--mono)}
-.cat-delete{
+.cat-delete,.cat-acao{
   color:var(--muted);width:var(--touch);height:var(--touch);
   border-radius:50%;display:grid;place-items:center;flex-shrink:0;
 }
+.cat-acao:hover{background:var(--sunk-deep);color:var(--ink)}
 .cat-delete:hover{background:var(--danger-soft);color:var(--danger)}
 .cat-group-title{
   margin:16px 0 2px;font-size:11px;font-weight:600;color:var(--muted);

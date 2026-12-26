@@ -1,86 +1,64 @@
 /* ---------- desktop ----------
    O app é mobile-first: tudo acima vale para o celular. A partir de 1024px o
-   menu vira uma barra lateral fixa e as telas usam a largura em colunas.
-   Carregado por último, só sobrescreve. */
+   app ocupa a tela toda, o menu vira uma barra lateral fixa e o Início se
+   organiza em linhas. Carregado por último, só sobrescreve. */
 
 .menu-brand{display:none}
 
 @media (min-width:1024px){
-  body{padding:24px;align-items:flex-start}
+  :root{--lateral:248px}
 
-  #app{
-    max-width:1240px;border-radius:var(--radius);
-    padding:28px 32px 48px 0;
-    display:grid;grid-template-columns:236px minmax(0,1fr);
-    column-gap:32px;align-content:start;min-height:calc(100vh - 48px);
-  }
-  #app > *{grid-column:2}
+  #app{max-width:none;min-height:100vh;padding:28px 40px 56px calc(var(--lateral) + 40px)}
 
-  /* O menu lateral ocupa a primeira coluna de cima a baixo. */
-  #app > .menu-overlay,#app > .menu-overlay.open{
-    display:block;position:static;background:none;z-index:auto;
-    grid-column:1;grid-row:1 / span 20;
+  /* Menu: barra fixa à esquerda, da altura da tela. */
+  .menu-overlay,.menu-overlay.open{
+    display:block;position:fixed;inset:0 auto 0 0;width:var(--lateral);
+    background:var(--bg);z-index:10;
   }
   .menu-panel{
-    position:sticky;top:24px;width:auto;height:auto;box-shadow:none;
-    padding:6px 12px 0 16px;background:none;overflow:visible;
+    width:auto;height:100%;box-shadow:none;background:none;
+    padding:28px 14px;overflow-y:auto;
   }
   .menu-panel .menu-close,#menuToggle{display:none}
   .menu-brand{
-    display:flex;align-items:center;gap:9px;padding:6px 14px 20px;
+    display:flex;align-items:center;gap:9px;padding:6px 14px 22px;
     font:700 18px/1 var(--display);color:var(--ink);
   }
   .menu-brand i{color:var(--accent)}
 
   .app-header{padding-top:0}
-  .chart-box{height:280px}
+  .chart-box{height:300px}
+  .treemap{height:280px}
 
-  /* Início: saldo e ações à esquerda, gráfico do fluxo à direita. */
+  /* Início em três linhas retas: os quatro números lado a lado, as ações e o gráfico. */
   #tabHome.active{
-    display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);
-    column-gap:28px;align-content:start;
+    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-content:start;
   }
-  #tabHome > *{grid-column:1}
-  #tabHome > .chart-container{grid-column:2;grid-row:1 / span 6;margin-top:0;align-self:start}
-  #tabHome .chart-box{height:340px}
-
-  #tabHistory{max-width:860px}
-
-  /* Guardado: reservas em grade e os dois gráficos lado a lado. */
-  #tabReserve.active{
-    display:grid;grid-template-columns:1fr 1fr;column-gap:16px;align-content:start;
+  #tabHome > *{grid-column:1 / -1}
+  #tabHome .home-resumo{display:contents}
+  #tabHome .account-card,#tabHome .report-card{
+    grid-column:auto;background:var(--sunk);border-radius:var(--radius);
+    padding:18px;gap:10px;min-height:112px;justify-content:space-between;
   }
-  #tabReserve > *{grid-column:1 / -1}
-  #tabReserve > .chart-container{grid-column:auto}
-  #reserveArea{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
-  #reserveArea .reserve-card{margin:0}
-  #reserveArea .empty-state{grid-column:1 / -1}
-  #newReserveBtn{width:auto;justify-self:start;padding-inline:22px}
-
-  /* Detalhe da reserva: gráfico à esquerda, movimentações à direita. */
-  #tabReserveDetail.active{
-    display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);
-    column-gap:28px;align-content:start;
+  #tabHome .report-card.saved-card{align-content:space-between;justify-content:stretch}
+  /* As ações vêm antes dos cartões no HTML (ordem do celular): aqui as linhas são fixas. */
+  #tabHome .account-card,#tabHome .home-resumo > *{grid-row:1}
+  #tabHome .quick-actions{grid-row:2}
+  #tabHome .chart-container{grid-row:3}
+  #tabHome .account-balance{font-size:26px}
+  #tabHome .report-card .value{font-size:22px}
+  #tabHome .quick-actions{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0}
+  #tabHome .quick-actions button{
+    flex-direction:row;justify-content:flex-start;gap:12px;
+    background:var(--sunk);padding:10px 14px;font-size:14px;color:var(--ink);
   }
-  #tabReserveDetail > *{grid-column:1 / -1}
-  #tabReserveDetail > .back-btn{justify-self:start}
-  #tabReserveDetail > .chart-container{grid-column:1;grid-row:4 / span 2;align-self:start}
-  #tabReserveDetail > .section-title{grid-column:2;grid-row:4;margin-top:16px}
-  #reserveDetailHistory{grid-column:2;grid-row:5}
+  #tabHome .quick-actions button:hover{background:var(--sunk-deep)}
+  #tabHome .chart-container{margin-top:0}
+  #tabHome .chart-box{height:360px}
 
-  /* Fluxo mensal: blocos em duas colunas. */
+  /* Telas de leitura e formulário: uma coluna com largura confortável. */
+  #tabHistory,#tabData,#tabSettings{max-width:860px}
   .month-filter-row{max-width:420px}
-  #reportsContainer{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
-  #reportsContainer > .month-report-block{margin:0}
-  #reportsContainer > .empty-state{grid-column:1 / -1}
-
-  #tabData{max-width:760px}
-
-  #tabSettings.active{
-    display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;align-items:start;
-  }
-  #tabSettings > .section-title{grid-column:1 / -1}
-  #tabSettings > .config-block{margin:0}
 
   /* Modais: caixa centralizada em vez de folha que sobe do rodapé. */
   .modal-mask{align-items:center;padding:24px}

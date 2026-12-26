@@ -203,6 +203,23 @@ export function createCategory(name, type) {
   return true;
 }
 
+// Os lançamentos apontam para a categoria pelo id, não pelo nome: renomear não
+// solta nenhum deles, que passam a aparecer com o nome novo.
+export function renameCategory(categoryId, name) {
+  const cat = state.categories.find(c => c.id === categoryId);
+  if (!cat) return false;
+  const novo = (name || '').trim();
+  if (!novo) { showToast('Digite o nome da categoria'); return false; }
+  const repetido = state.categories.some(c => c.id !== categoryId && c.type === cat.type
+    && c.name.trim().toLowerCase() === novo.toLowerCase());
+  if (repetido) { showToast('Já existe uma categoria com esse nome.'); return false; }
+  if (novo === cat.name) return true;
+  cat.name = novo;
+  renderAll();
+  showToast('Categoria renomeada. Os lançamentos continuam nela.');
+  return true;
+}
+
 export function deleteCategory(categoryId) {
   state.categories = state.categories.filter(c => c.id !== categoryId);
   renderAll();

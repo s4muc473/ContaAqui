@@ -21,7 +21,7 @@ import {
   TOTAL_DO_TIPO,
   renderReserveDetailChart,
 } from './charts.js';
-import { deleteCategory } from './actions.js';
+import { deleteCategory, renameCategory } from './actions.js';
 import { setDropdownOptions } from './dropdown.js';
 import { showTab } from './nav.js';
 import { openTxModal, openEditMesModal } from './modals.js';
@@ -46,6 +46,18 @@ function goalProgressHtml(prog) {
 function goalBadgeHtml(prog) {
   if (!prog) return '';
   return `<span class="goal-badge${prog.reached ? ' reached' : ''}"><i class="fas fa-bullseye"></i> meta</span>`;
+}
+
+const RESERVAS_VISIVEIS = 3;
+const CATEGORIAS_VISIVEIS = 5;
+
+// Botão "Ver mais" / "Ver menos" de uma lista cortada em `limite` itens.
+function verMaisHtml(total, limite, expandida, atributo) {
+  if (total <= limite) return '';
+  return `<button type="button" class="ver-mais" ${atributo} aria-expanded="${expandida}">
+    ${expandida ? 'Ver menos' : `Ver mais (${total - limite})`}
+    <i class="fas fa-chevron-${expandida ? 'up' : 'down'}" aria-hidden="true"></i>
+  </button>`;
 }
 
 function emptyState(icon, text) {
@@ -153,7 +165,8 @@ export function renderReserveList() {
     return;
   }
 
-  container.innerHTML = state.reserves.map(r => {
+  const visiveis = ui.reservasExpandidas ? state.reserves : state.reserves.slice(0, RESERVAS_VISIVEIS);
+  container.innerHTML = visiveis.map(r => {
     const prog = computeGoalProgress(r);
     return `
       <button class="reserve-card" data-reserve="${r.id}">
@@ -165,8 +178,12 @@ export function renderReserveList() {
         </span>
         <i class="fas fa-chevron-right chev"></i>
       </button>`;
-  }).join('');
+  }).join('') + verMaisHtml(state.reserves.length, RESERVAS_VISIVEIS, ui.reservasExpandidas, 'data-ver-reservas');
 
+  container.querySelector('[data-ver-reservas]')?.addEventListener('click', () => {
+    ui.reservasExpandidas = !ui.reservasExpandidas;
+    renderReserveList();
+  });
   container.querySelectorAll('[data-reserve]').forEach(btn => {
     btn.addEventListener('click', () => openReserveDetail(btn.dataset.reserve));
   });
@@ -221,6 +238,27 @@ export function renderSettings() {
   renderSettingsCategories();
 }
 
+function categoriaHtml(c) {
+  if (c.id === ui.editingCategoryId) {
+    return `
+      <div class="category-item editando">
+        <span class="cat-dot" style="background:${c.color}"></span>
+        <input type="text" value="${escapeHtml(c.name)}" maxlength="30" data-nome-cat aria-label="Novo nome para ${escapeHtml(c.name)}">
+        <button class="cat-acao" data-salvar-cat="${c.id}" aria-label="Salvar nome"><i class="fas fa-check"></i></button>
+        <button class="cat-acao" data-cancelar-cat aria-label="Cancelar"><i class="fas fa-xmark"></i></button>
+      </div>`;
+  }
+  return `
+    <div class="category-item">
+      <div class="cat-left">
+        <span class="cat-dot" style="background:${c.color}"></span>
+        <span class="cat-name">${escapeHtml(c.name)}</span>
+      </div>
+      <button class="cat-acao" data-editar-cat="${c.id}" aria-label="Renomear ${escapeHtml(c.name)}"><i class="fas fa-pen"></i></button>
+      <button class="cat-delete" data-del-cat="${c.id}" aria-label="Excluir ${escapeHtml(c.name)}"><i class="fas fa-trash"></i></button>
+    </div>`;
+}
+
 function renderSettingsCategories() {
   const cList = $('settingsCatList');
   if (!state.categories.length) {
@@ -231,18 +269,54 @@ function renderSettingsCategories() {
   cList.innerHTML = [['Entradas', 'ENTRY'], ['Saídas', 'EXPENSE']].map(([title, tipo]) => {
     const cats = getCategoriesByType(tipo);
     if (!cats.length) return '';
+    const expandida = ui.categoriasExpandidas[tipo];
+    // A categoria em edição fica visível mesmo além do limite.
+    const visiveis = expandida ? cats
+      : cats.filter((c, i) => i < CATEGORIAS_VISIVEIS || c.id === ui.editingCategoryId);
     return `
-      <div class="cat-group-title"><i class="fas fa-${tipo === 'ENTRY' ? 'arrow-down' : 'arrow-up'}"></i> ${title}</div>
-      ${cats.map(c => `
-        <div class="category-item">
-          <div class="cat-left">
-            <span class="cat-dot" style="background:${c.color}"></span>
-            <span class="cat-name">${escapeHtml(c.name)}</span>
-          </div>
-          <span class="cat-type">${tipo === 'ENTRY' ? 'entrada' : 'saída'}</span>
-          <button class="cat-delete" data-del-cat="${c.id}" aria-label="Excluir ${escapeHtml(c.name)}"><i class="fas fa-trash"></i></button>
-        </div>`).join('')}`;
+      <div class="cat-group-title"><i class="fas fa-${tipo === 'ENTRY' ? 'arrow-down' : 'arrow-up'}"></i> ${title} (${cats.length})</div>
+      ${visiveis.map(categoriaHtml).join('')}
+      ${verMaisHtml(cats.length, CATEGORIAS_VISIVEIS, expandida, `data-ver-cats="${tipo}"`)}`;
   }).join('');
+
+  cList.querySelectorAll('[data-ver-cats]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const tipo = btn.dataset.verCats;
+      ui.categoriasExpandidas[tipo] = !ui.categoriasExpandidas[tipo];
+      renderSettingsCategories();
+    });
+  });
+
+  cList.querySelectorAll('[data-editar-cat]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      ui.editingCategoryId = btn.dataset.editarCat;
+      renderSettingsCategories();
+      const campo = cList.querySelector('[data-nome-cat]');
+      campo?.focus();
+      campo?.select();
+    });
+  });
+
+  const campo = cList.querySelector('[data-nome-cat]');
+  if (campo) {
+    const id = ui.editingCategoryId;
+    const fechar = () => {
+      ui.editingCategoryId = null;
+      renderSettingsCategories();
+      cList.querySelector(`[data-editar-cat="${id}"]`)?.focus();
+    };
+    const salvar = () => {
+      if (!renameCategory(id, campo.value)) return;
+      // renameCategory já redesenhou tudo; só falta sair do modo de edição.
+      fechar();
+    };
+    cList.querySelector('[data-salvar-cat]').addEventListener('click', salvar);
+    cList.querySelector('[data-cancelar-cat]').addEventListener('click', fechar);
+    campo.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); salvar(); }
+      if (e.key === 'Escape') { e.stopPropagation(); fechar(); }
+    });
+  }
 
   cList.querySelectorAll('[data-del-cat]').forEach(btn => {
     btn.addEventListener('click', () => {
