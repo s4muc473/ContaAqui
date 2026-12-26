@@ -174,13 +174,18 @@ async function revogarAcesso() {
 function mostrarToken(token) {
   $('tokenValor').textContent = token;
   $('tokenComando').textContent = `claude mcp add --transport http mycoin ${origem()}/mcp --header "Authorization: Bearer ${token}"`;
+  $('tokenMcpUrl').textContent = `${origem()}/mcp`;
+  $('tokenCabecalho').textContent = `Bearer ${token}`;
   $('modalToken').classList.add('open');
 }
 
 // Ao fechar, o token sai da página: não fica no DOM depois de copiado.
+function limparToken() {
+  for (const id of ['tokenValor', 'tokenComando', 'tokenCabecalho']) $(id).textContent = '';
+}
+
 function fecharToken() {
-  $('tokenValor').textContent = '';
-  $('tokenComando').textContent = '';
+  limparToken();
   closeModal('modalToken');
 }
 
@@ -215,9 +220,6 @@ export function wireApi() {
   document.querySelectorAll('[data-copiar]').forEach(b => b.addEventListener('click', () => copiar(b.dataset.copiar)));
   // Fechou por Esc ou clique fora: o token sai da página do mesmo jeito.
   new MutationObserver(() => {
-    if (!$('modalToken').classList.contains('open')) {
-      $('tokenValor').textContent = '';
-      $('tokenComando').textContent = '';
-    }
+    if (!$('modalToken').classList.contains('open')) limparToken();
   }).observe($('modalToken'), { attributes: true, attributeFilter: ['class'] });
 }

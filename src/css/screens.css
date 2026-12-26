@@ -301,3 +301,4 @@ span.goal-progress,span.goal-progress .bar{display:block}
 .segredo code{flex:1;min-width:0;font:500 12.5px/1.5 var(--mono);word-break:break-all;user-select:all}
 .segredo .icon-btn{background:var(--surface)}
 .guia-texto{margin-top:12px}
+.guia-passo{margin:4px 0 10px}

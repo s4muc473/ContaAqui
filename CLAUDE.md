@@ -194,6 +194,12 @@ o banco guarda só o hash, e o token em claro aparece uma única vez na aba API.
 não abre `/api/v1` nem `/mcp`, e token não abre `/api/acessos` nem `/api/auth`. A
 `/mcp` recusa `Origin` de outro host. `api_usos` guarda as escritas por 90 dias.
 
+Sem OAuth de propósito: o Claude Code (`--header`) e o conector personalizado do
+claude.ai (Request headers: `Authorization: Bearer myc_...`) aceitam o token direto,
+então o mesmo acesso da aba API serve para os dois. Se um cliente exigir OAuth um dia,
+ele entra como mais uma forma de **emitir** um acesso em `api_tokens`, não como outro
+caminho de autorização.
+
 ### Proteção contra abuso
 
 Os limites ficam na coleção `limites` do Mongo (TTL em `expira`), **não** na memória:

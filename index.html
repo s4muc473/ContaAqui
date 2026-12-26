@@ -596,6 +596,16 @@
           <code id="tokenComando"></code>
           <button class="icon-btn" data-copiar="tokenComando" aria-label="Copiar comando" title="Copiar comando"><i class="fas fa-copy" aria-hidden="true"></i></button>
         </div>
+        <span class="field-label">Claude no site e no celular</span>
+        <p class="modal-sub guia-passo">Em Customize → Connectors, adicione um conector personalizado com o endereço abaixo e, em Request headers, o cabeçalho Authorization com este valor.</p>
+        <div class="segredo">
+          <code id="tokenMcpUrl"></code>
+          <button class="icon-btn" data-copiar="tokenMcpUrl" aria-label="Copiar endereço do MCP" title="Copiar endereço"><i class="fas fa-copy" aria-hidden="true"></i></button>
+        </div>
+        <div class="segredo">
+          <code id="tokenCabecalho"></code>
+          <button class="icon-btn" data-copiar="tokenCabecalho" aria-label="Copiar valor do cabeçalho" title="Copiar valor do cabeçalho"><i class="fas fa-copy" aria-hidden="true"></i></button>
+        </div>
         <div class="modal-actions">
           <button id="tokenPronto" class="primary">Já copiei</button>
         </div>
@@ -616,7 +626,13 @@
           <code id="guiaApi"></code>
           <button class="icon-btn" data-copiar="guiaApi" aria-label="Copiar endereço da API" title="Copiar"><i class="fas fa-copy" aria-hidden="true"></i></button>
         </div>
-        <p class="modal-sub guia-texto">No Claude Code, o comando pronto aparece quando você cria o acesso. Um GET no endereço da API lista todas as operações e quais o acesso pode usar.</p>
+        <span class="field-label">Claude Code</span>
+        <p class="modal-sub guia-passo">O comando pronto aparece quando você cria o acesso. Basta colar no terminal.</p>
+        <span class="field-label">Claude no site e no celular</span>
+        <p class="modal-sub guia-passo">Em Customize → Connectors, adicione um conector personalizado com o endereço do MCP. Em Request headers, crie o cabeçalho Authorization com o valor "Bearer" seguido do token. O conector vale para a sua conta, no site e no app.</p>
+        <span class="field-label">Outros agentes e programas</span>
+        <p class="modal-sub guia-passo">Qualquer agente que aceite MCP por HTTP usa o mesmo endereço e cabeçalho. Para a REST, um GET no endereço da API lista todas as operações e quais o acesso pode usar.</p>
+        <p class="modal-sub guia-passo">Um acesso de escrita deixa o agente mexer no seu dinheiro: dê só a permissão necessária, use validade curta e revogue o que não usar.</p>
         <div class="modal-actions">
           <button id="guiaFechar" class="primary">Fechar</button>
         </div>
