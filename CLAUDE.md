@@ -289,5 +289,9 @@ Nova tela = `div.tab-content#tabX` no `index.html` + `<button data-tab="tabX">` 
 - Visual é **flat**: componentes não têm borda. Agrupamento é por fundo `--sunk` e
   espaçamento; dentro de um card `--sunk`, campos e botões usam `--surface`. Não
   reintroduza `border:1px solid var(--line)` em card, input, botão ou item de lista.
+- **Texto curto não quebra linha** (rótulo, selo, data, valor, botão), nem em 360px. Em
+  linha de lista, nome e valor ficam na primeira linha e data e selos na segunda, com
+  `white-space:nowrap`; só o texto digitado pelo usuário (descrição, nome de categoria)
+  pode ceder com reticências.
 - `#app` não pode ter altura travada (`height:100%` em `html,body` quebrava o painel
   branco no meio da página ao rolar). Só `min-height:100vh` no `body`.

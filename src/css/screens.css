@@ -114,7 +114,7 @@
 /* ---------- dados ---------- */
 .json-actions{display:flex;gap:8px;flex-wrap:wrap}
 .json-actions button{
-  flex:1;min-width:150px;background:var(--sunk);
+  flex:1 1 auto;white-space:nowrap;background:var(--sunk);
   border-radius:var(--radius-sm);padding:14px 16px;font-size:14px;font-weight:600;
   min-height:var(--touch);display:flex;align-items:center;justify-content:center;gap:8px;
 }
@@ -233,11 +233,15 @@
 
 /* Vencimento do ciclo: mesmo desenho de uma linha do histórico, com a ação ao lado. */
 .prov-item{display:flex;align-items:center;gap:12px;padding:10px 0;min-height:var(--touch)}
+.prov-corpo{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.prov-l1{display:flex;align-items:baseline;justify-content:space-between;gap:10px;min-width:0}
+.prov-l1 .desc{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.prov-l2{display:flex;align-items:center;gap:6px;white-space:nowrap}
 .prov-item .val{font:700 14px/1.2 var(--mono);flex-shrink:0;white-space:nowrap}
 .prov-item .mk-btn{flex-shrink:0;min-width:84px}
 .prov-item.feito .desc,.prov-item.feito .val{color:var(--muted)}
 .prov-selo{
-  font:600 10.5px/1 var(--mono);padding:4px 8px;border-radius:999px;
+  white-space:nowrap;font:600 10.5px/1 var(--mono);padding:4px 8px;border-radius:999px;
   background:var(--sunk);color:var(--muted);display:inline-flex;align-items:center;gap:4px;
 }
 .prov-selo.feito{background:var(--ok-soft);color:var(--ok)}
@@ -259,3 +263,7 @@ span.goal-progress,span.goal-progress .bar{display:block}
 .prov-par > [hidden]{display:none}
 [data-prov-so][hidden]{display:none}
 #modalProvisao .modal-box div > .field-label:first-child{margin-top:16px}
+
+/* Rótulos curtos nunca quebram: o espaço ao lado cede antes. */
+#tabProvisao .reserve-topo .section-title,.prov-resumo .label,.home-prov-topo .section-title{white-space:nowrap}
+#tabProvisao .reserve-topo > div{min-width:0}

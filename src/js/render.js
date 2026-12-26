@@ -46,7 +46,7 @@ function goalProgressHtml(prog) {
   return `
     <div class="goal-progress"><div class="bar${prog.over ? ' over' : ''}" style="width:${prog.pct}%"></div></div>
     <div class="goal-meta">
-      <span>Meta: ${formatCurrency(prog.target)} · ${prog.pct}%</span>
+      <span>${prog.pct}% de ${formatCurrency(prog.target)}</span>
       <span>${prog.reached ? '✓ atingida' : 'faltam ' + formatCurrency(prog.remaining)}</span>
     </div>`;
 }
@@ -130,19 +130,27 @@ export function renderReports() {
 function historyItemHtml(t) {
   const style = TX_STYLE[t.type] || TX_STYLE.ENTRY;
   const cat = t.categoryId ? getCategoryById(t.categoryId) : null;
-  const label = t.label || t.budgetName;
+  // Ajuste histórico vira um selo curto: o nome inteiro empurrava os selos
+  // para uma segunda e terceira linha no celular. O detalhe mostra o nome completo.
+  // `budgetName` é o orçamento de antes do schema 3, que não existe mais: só
+  // polui a linha. Fica o selo da reserva (label) e o de ajuste.
+  const ajuste = t.historicalAdjustment || t.budgetName === 'Ajuste histórico';
+  const label = ajuste ? 'ajuste' : t.label;
+  const data = new Date(t.date).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' });
   return `
     <button class="history-item" data-tx="${t.id}">
       <span class="history-icon ${style.kind}"><i class="fas fa-${style.icon}"></i></span>
       <span class="history-body">
-        <span class="desc">${escapeHtml(t.description || t.type)}</span>
+        <span class="history-l1">
+          <span class="desc">${escapeHtml(t.description || t.type)}</span>
+          <span class="val ${style.tone}">${style.sign} ${formatCurrency(t.amount)}</span>
+        </span>
         <span class="history-meta">
-          <span class="history-date">${new Date(t.date).toLocaleDateString('pt-BR')}</span>
+          <span class="history-date">${data}</span>
           ${cat ? `<span class="history-tag" style="background:${cat.color}1f;color:${cat.color}">${escapeHtml(cat.name)}</span>` : ''}
-          ${label ? `<span class="history-tag">${escapeHtml(label)}</span>` : ''}
+          ${label ? `<span class="history-tag"${ajuste ? ' title="Ajuste histórico"' : ''}>${escapeHtml(label)}</span>` : ''}
         </span>
       </span>
-      <span class="val ${style.tone}">${style.sign} ${formatCurrency(t.amount)}</span>
     </button>`;
 }
 
@@ -497,19 +505,26 @@ function itemCicloHtml(item) {
   const tipo = TIPOS_PROVISAO[p.tipo];
   const entrada = p.tipo === 'ENTRADA';
   const feito = item.situacao === 'feito';
-  const quando = feito ? `lançado em ${diaMes(item.pagamento.date)}` : `vence ${diaMes(item.vencimento)}`;
+  const quando = feito
+    ? `lançado ${diaMes(item.pagamento.date)}`
+    : `${entrada ? 'previsto' : 'vence'} ${diaMes(item.vencimento)}`;
   const selo = feito
     ? `<span class="prov-selo feito"><i class="fas fa-check" aria-hidden="true"></i> ${tipo.feito}</span>`
-    : item.situacao === 'atrasado' ? '<span class="prov-selo atrasado">atrasado</span>' : '';
+    : item.situacao === 'atrasado'
+      ? `<span class="prov-selo atrasado">${entrada ? 'não recebido' : 'atrasado'}</span>` : '';
 
+  // Nome e valor na primeira linha, data e selo na segunda: nada quebra nem é cortado
+  // mesmo na largura de celular.
   return `
     <div class="prov-item${feito ? ' feito' : ''}">
       <span class="history-icon ${entrada ? 'in' : 'out'}"><i class="fas fa-arrow-${entrada ? 'down' : 'up'}" aria-hidden="true"></i></span>
-      <span class="history-body">
-        <span class="desc">${escapeHtml(p.nome)}</span>
-        <span class="history-meta"><span class="history-date">${quando}</span>${selo}</span>
+      <span class="prov-corpo">
+        <span class="prov-l1">
+          <span class="desc">${escapeHtml(p.nome)}</span>
+          <span class="val ${entrada ? 'positive' : 'negative'}">${formatCurrency(feito ? item.pagamento.amount : item.valor)}</span>
+        </span>
+        <span class="prov-l2"><span class="history-date">${quando}</span>${selo}</span>
       </span>
-      <span class="val ${entrada ? 'positive' : 'negative'}">${formatCurrency(feito ? item.pagamento.amount : item.valor)}</span>
       ${feito ? '' : `<button class="mk-btn sm pri" data-pagar="${p.id}" aria-label="${tipo.acao}: ${escapeHtml(p.nome)}">${tipo.acao}</button>`}
     </div>`;
 }
@@ -521,17 +536,17 @@ function dividaHtml(p) {
   const feito = sit.modo === 'PARCELAS'
     ? `${sit.pagas} de ${sit.parcelas} pagas`
     : `${formatCurrency(sit.totalPago)} pagos`;
-  const fimTexto = sit.quitada ? '✓ quitada' : fim ? `quita em ${formatMonthShort(fim)}` : `${formatCurrency(p.valor)}/mês`;
+  const fimTexto = sit.quitada ? '✓ quitada' : fim ? `quita em ${formatMonthShort(fim)}` : 'sem previsão';
 
   return `
     <button class="reserve-card prov-card" data-editar-prov="${p.id}">
       <span class="info">
         <span class="name">${escapeHtml(p.nome)}
-          <span class="goal-badge${sit.quitada ? ' reached' : ''}">${sit.modo === 'PARCELAS' ? 'parcelas' : 'saldo livre'}</span>
+          <span class="goal-badge${sit.quitada ? ' reached' : ''}">${formatCurrency(p.valor)}/mês</span>
         </span>
         <span class="balance">${sit.quitada ? 'Quitada' : 'faltam ' + formatCurrency(sit.restante)}</span>
         <span class="goal-progress"><span class="bar${sit.quitada ? ' over' : ''}" style="width:${pct}%"></span></span>
-        <span class="goal-meta"><span>${feito} · ${formatCurrency(p.valor)}/mês</span><span>${fimTexto}</span></span>
+        <span class="goal-meta"><span>${feito}</span><span>${fimTexto}</span></span>
       </span>
       <i class="fas fa-chevron-right chev" aria-hidden="true"></i>
     </button>`;
@@ -540,7 +555,7 @@ function dividaHtml(p) {
 function recorrenteHtml(p) {
   const entrada = p.tipo === 'ENTRADA';
   const encerrada = p.fim && p.fim < cicloAtual();
-  const partes = [TIPOS_PROVISAO[p.tipo].rotulo, `todo dia ${p.dia}`];
+  const partes = [`todo dia ${p.dia}`];
   if (p.fim) partes.push(encerrada ? 'encerrada' : `até ${formatMonthShort(p.fim)}`);
   return `
     <button class="reserve-card prov-card${encerrada ? ' encerrada' : ''}" data-editar-prov="${p.id}">

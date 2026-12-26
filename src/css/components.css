@@ -68,7 +68,7 @@
 }
 .report-card .label{
   font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;
-  letter-spacing:.05em;display:flex;align-items:center;gap:7px;
+  letter-spacing:.05em;display:flex;align-items:center;gap:7px;white-space:nowrap;
 }
 .report-card .value{font:700 19px/1.1 var(--display)}
 
@@ -140,14 +140,20 @@
 .history-icon.save{color:var(--violet);background:var(--violet-soft)}
 .history-icon.back{color:var(--warn);background:var(--warn-soft)}
 .history-body{flex:1;min-width:0}
+/* Descrição e valor na primeira linha; data e selos ganham a largura toda na segunda. */
+.history-l1{display:flex;align-items:baseline;justify-content:space-between;gap:10px;min-width:0}
+.history-l1 .desc{min-width:0}
 .history-item .desc{
   font-weight:600;font-size:14px;display:block;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
-.history-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:3px}
+/* Data e selos numa linha só; um nome de categoria longo é o que cede, com reticências. */
+.history-meta{display:flex;align-items:center;gap:6px;margin-top:3px;min-width:0;white-space:nowrap}
+.history-date{flex-shrink:0}
 .history-date{font-size:12px;color:var(--muted)}
 .history-tag{
   font:600 10.5px/1 var(--mono);padding:4px 8px;border-radius:999px;
+  min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   background:var(--sunk);color:var(--muted);
 }
 .history-item:hover .history-tag{background:var(--sunk-deep)}
@@ -251,3 +257,11 @@
   max-width:88vw;text-align:center;box-shadow:var(--shadow);
 }
 .toast.show{transform:translate(-50%,0)}
+
+/* Celular estreito (até 380px): rótulos e linhas de meta apertam o espaçamento
+   em vez de quebrar ou cortar. */
+@media (max-width:380px){
+  .report-card{padding-left:14px;padding-right:14px}
+  .report-card .label{letter-spacing:.02em;font-size:10.5px;gap:5px}
+  .goal-meta{font-size:10.5px;gap:6px}
+}

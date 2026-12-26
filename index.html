@@ -136,7 +136,7 @@
 
       <section class="home-prov" id="homeProv" hidden>
         <div class="home-prov-topo">
-          <h2 class="section-title plain">A pagar e receber neste ciclo</h2>
+          <h2 class="section-title plain">Neste ciclo</h2>
           <button class="saved-link" id="homeProvLink">ver tudo <i class="fas fa-chevron-right" aria-hidden="true"></i></button>
         </div>
         <div id="homeProvLista"></div>
@@ -168,7 +168,7 @@
     <div id="tabProvisao" class="tab-content">
       <div class="reserve-topo">
         <div>
-          <h2 class="section-title plain">Sobra prevista no ciclo</h2>
+          <h2 class="section-title plain">Sobra prevista</h2>
           <div class="saved-total-big" id="provSobra">R$ 0,00</div>
         </div>
         <button class="mk-btn pri" id="novaProvisaoBtn"><i class="fas fa-plus" aria-hidden="true"></i> Nova provisão</button>
@@ -176,12 +176,12 @@
 
       <div class="report-grid prov-resumo">
         <div class="report-card">
-          <div class="label"><i class="fas fa-arrow-down" style="color:var(--ok)" aria-hidden="true"></i> Entradas previstas</div>
+          <div class="label"><i class="fas fa-arrow-down" style="color:var(--ok)" aria-hidden="true"></i> Entradas</div>
           <div class="value" id="provEntradas">R$ 0,00</div>
           <div class="prov-feito" id="provRecebido"></div>
         </div>
         <div class="report-card">
-          <div class="label"><i class="fas fa-arrow-up" style="color:var(--danger)" aria-hidden="true"></i> Saídas previstas</div>
+          <div class="label"><i class="fas fa-arrow-up" style="color:var(--danger)" aria-hidden="true"></i> Saídas</div>
           <div class="value" id="provSaidas">R$ 0,00</div>
           <div class="prov-feito" id="provPago"></div>
         </div>
@@ -376,7 +376,7 @@
             <input type="number" id="provValor" placeholder="R$ 0,00" step="0.01" min="0" inputmode="decimal">
           </div>
           <div>
-            <label class="field-label" for="provDia">Dia do vencimento</label>
+            <label class="field-label" for="provDia" id="provDiaRotulo">Dia do vencimento</label>
             <input type="number" id="provDia" placeholder="1 a 31" min="1" max="31" inputmode="numeric">
           </div>
         </div>

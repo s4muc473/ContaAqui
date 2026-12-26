@@ -393,6 +393,7 @@ function aplicarFormaProvisao() {
 
   $('provValorRotulo').textContent = ROTULO_VALOR[tipo === 'DIVIDA' ? modo : tipo];
   $('provNome').placeholder = EXEMPLO_NOME[tipo];
+  $('provDiaRotulo').textContent = tipo === 'ENTRADA' ? 'Dia previsto' : 'Dia do vencimento';
 }
 
 function opcoesCategoriaProvisao(tipo, selecionada) {
@@ -471,7 +472,7 @@ export function openPagarModal(id) {
   ui.pagarProvisaoId = p.id;
 
   const vence = item.vencimento.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
-  let sub = `Vence ${vence}.`;
+  let sub = p.tipo === 'ENTRADA' ? `Previsto para ${vence}.` : `Vence ${vence}.`;
   if (p.tipo === 'DIVIDA') {
     const sit = situacaoDivida(p);
     sub = sit.modo === 'PARCELAS'
