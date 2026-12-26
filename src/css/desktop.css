@@ -49,3 +49,9 @@
   .modal-mask{align-items:center;padding:24px}
   .modal-box{border-radius:var(--radius);padding-bottom:24px;max-height:86vh}
 }
+
+@media (min-width:1024px){
+  .proj-kpis{grid-template-columns:repeat(4,1fr)}
+  .proj-botoes{justify-content:flex-start}
+  .proj-botoes .mk-btn{flex:0 0 auto;min-width:140px}
+}

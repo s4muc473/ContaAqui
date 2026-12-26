@@ -9,6 +9,16 @@ import {
   quitacaoPrevista,
   totalDevido,
 } from './provisoes.js';
+import {
+  SITUACOES,
+  getProjetoById,
+  movimentosDe,
+  getCategoriasProjeto,
+  kpisDe,
+  textoPrazo,
+  textoDuracao,
+  projetosPorSituacao,
+} from './projetos.js';
 import { ui } from './ui-state.js';
 import {
   getCategoryById,
@@ -39,7 +49,15 @@ const TX_STYLE = {
   EXPENSE: { icon: 'arrow-up', kind: 'out', sign: '−', tone: 'negative' },
   ALLOCATION: { icon: 'piggy-bank', kind: 'save', sign: '', tone: 'neutral' },
   RESERVE_RESCUE: { icon: 'hand-holding-dollar', kind: 'back', sign: '', tone: 'neutral' },
+  PROJ_APORTE: { icon: 'seedling', kind: 'save', sign: '', tone: 'neutral' },
+  PROJ_RETORNO: { icon: 'arrow-down', kind: 'in', sign: '+', tone: 'positive' },
+  PROJ_SAIDA: { icon: 'arrow-up', kind: 'out', sign: '−', tone: 'negative' },
+  PROJ_RETIRADA: { icon: 'hand-holding-dollar', kind: 'back', sign: '', tone: 'neutral' },
 };
+
+// Retorno e saída acontecem dentro do caixa do projeto: aparecem só no detalhe
+// dele. Aporte e retirada mexem na conta ou numa reserva e vão para o Histórico.
+const SO_NO_PROJETO = new Set(['PROJ_RETORNO', 'PROJ_SAIDA']);
 
 function goalProgressHtml(prog) {
   if (!prog) return '';
@@ -79,6 +97,8 @@ export function renderAll() {
   renderHistory();
   renderReserveList();
   renderProvisoes();
+  renderProjetos();
+  if (ui.currentProjetoId && isVisible($('tabProjetoDetalhe'))) renderProjetoDetalhe(ui.currentProjetoId);
   renderSettings();
   updateJsonTextarea();
   renderMonthFilter();
@@ -127,7 +147,8 @@ export function renderReports() {
   renderAccount();
 }
 
-function historyItemHtml(t) {
+// semRotulo: dentro do detalhe do projeto o selo com o nome dele só repete a tela.
+function historyItemHtml(t, { semRotulo = false } = {}) {
   const style = TX_STYLE[t.type] || TX_STYLE.ENTRY;
   const cat = t.categoryId ? getCategoryById(t.categoryId) : null;
   // Ajuste histórico vira um selo curto: o nome inteiro empurrava os selos
@@ -135,7 +156,7 @@ function historyItemHtml(t) {
   // `budgetName` é o orçamento de antes do schema 3, que não existe mais: só
   // polui a linha. Fica o selo da reserva (label) e o de ajuste.
   const ajuste = t.historicalAdjustment || t.budgetName === 'Ajuste histórico';
-  const label = ajuste ? 'ajuste' : t.label;
+  const label = ajuste ? 'ajuste' : semRotulo ? '' : t.label;
   const data = new Date(t.date).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' });
   return `
     <button class="history-item" data-tx="${t.id}">
@@ -164,7 +185,8 @@ export function renderHistory() {
   const container = $('historyList');
   const filter = document.querySelector('#tabHistory .active-filter')?.dataset.filter || 'all';
 
-  let list = [...state.transactions].sort((a, b) => new Date(b.date) - new Date(a.date));
+  let list = state.transactions.filter(t => !SO_NO_PROJETO.has(t.type))
+    .sort((a, b) => new Date(b.date) - new Date(a.date));
   if (filter !== 'all') list = list.filter(t => t.type === filter);
 
   if (!list.length) {
@@ -277,16 +299,23 @@ function categoriaHtml(c) {
 }
 
 function renderSettingsCategories() {
-  const cList = $('settingsCatList');
-  if (!state.categories.length) {
+  renderListaCategorias($('settingsCatList'), '');
+}
+
+// Lista de categorias com renomear, excluir e "Ver mais". escopo '' são as do
+// app (Configurações); 'PROJETO' são as do módulo de projetos.
+function renderListaCategorias(cList, escopo) {
+  const buscar = escopo === 'PROJETO' ? getCategoriasProjeto : getCategoriesByType;
+  const redesenhar = () => renderListaCategorias(cList, escopo);
+  if (!buscar('ENTRY').length && !buscar('EXPENSE').length) {
     cList.innerHTML = '<div class="cat-group-title">Nenhuma categoria criada.</div>';
     return;
   }
 
   cList.innerHTML = [['Entradas', 'ENTRY'], ['Saídas', 'EXPENSE']].map(([title, tipo]) => {
-    const cats = getCategoriesByType(tipo);
+    const cats = buscar(tipo);
     if (!cats.length) return '';
-    const expandida = ui.categoriasExpandidas[tipo];
+    const expandida = ui.categoriasExpandidas[escopo + tipo];
     // A categoria em edição fica visível mesmo além do limite.
     const visiveis = expandida ? cats
       : cats.filter((c, i) => i < CATEGORIAS_VISIVEIS || c.id === ui.editingCategoryId);
@@ -299,15 +328,15 @@ function renderSettingsCategories() {
   cList.querySelectorAll('[data-ver-cats]').forEach(btn => {
     btn.addEventListener('click', () => {
       const tipo = btn.dataset.verCats;
-      ui.categoriasExpandidas[tipo] = !ui.categoriasExpandidas[tipo];
-      renderSettingsCategories();
+      ui.categoriasExpandidas[escopo + tipo] = !ui.categoriasExpandidas[escopo + tipo];
+      redesenhar();
     });
   });
 
   cList.querySelectorAll('[data-editar-cat]').forEach(btn => {
     btn.addEventListener('click', () => {
       ui.editingCategoryId = btn.dataset.editarCat;
-      renderSettingsCategories();
+      redesenhar();
       const campo = cList.querySelector('[data-nome-cat]');
       campo?.focus();
       campo?.select();
@@ -319,7 +348,7 @@ function renderSettingsCategories() {
     const id = ui.editingCategoryId;
     const fechar = () => {
       ui.editingCategoryId = null;
-      renderSettingsCategories();
+      redesenhar();
       cList.querySelector(`[data-editar-cat="${id}"]`)?.focus();
     };
     const salvar = () => {
@@ -636,4 +665,171 @@ function renderHomeProvisoes(itens) {
         ? `<p class="prov-vazio">e mais ${abertos.length - PROVISOES_NO_INICIO} neste ciclo</p>` : '')
     : '<p class="prov-vazio"><i class="fas fa-check" aria-hidden="true"></i> Tudo lançado neste ciclo.</p>';
   wireProvisoes(lista);
+}
+
+/* ---------- projetos ---------- */
+
+const PROJETOS_VISIVEIS = 3;
+
+function nomeCategoria(id) {
+  if (!id || id === '__none__') return 'Sem categoria';
+  return getCategoryById(id)?.name || 'Sem categoria';
+}
+
+function corCategoria(id) {
+  return getCategoryById(id)?.color || 'var(--muted)';
+}
+
+function pctTexto(v) {
+  const n = Math.round(v * 100);
+  return `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}%`;
+}
+
+function moedaComSinal(v) {
+  const sinal = v > 0.005 ? '+ ' : v < -0.005 ? '− ' : '';
+  return sinal + formatCurrency(Math.abs(v));
+}
+
+function tomDe(v) {
+  return v > 0.005 ? 'positive' : v < -0.005 ? 'negative' : 'neutral';
+}
+
+function projetoCardHtml(p) {
+  const k = kpisDe(p);
+  const aberto = p.situacao === 'ANDAMENTO';
+  const esperado = k.esperado > 0;
+  const pct = esperado ? Math.min(100, Math.round((k.retornos / k.esperado) * 100)) : 0;
+  const selo = aberto ? textoPrazo(p) : SITUACOES[p.situacao].toLowerCase();
+  return `
+    <button class="reserve-card prov-card proj-card" data-projeto="${p.id}">
+      <span class="reserve-color" style="background:${p.cor}"></span>
+      <span class="info">
+        <span class="name">${escapeHtml(p.nome)} <span class="goal-badge${aberto ? '' : ' reached'}">${selo}</span></span>
+        <span class="proj-linha1">
+          <span class="balance${aberto ? '' : ' val ' + tomDe(k.resultado)}">${aberto ? formatCurrency(p.caixa) : moedaComSinal(k.resultado)}</span>
+          <span class="proj-rotulo">${aberto ? 'no caixa' : 'de resultado'}</span>
+        </span>
+        ${esperado ? `<span class="goal-progress"><span class="bar${pct >= 100 ? ' over' : ''}" style="width:${pct}%"></span></span>` : ''}
+        <span class="goal-meta">
+          <span>${esperado ? `${pct}% de ${formatCurrency(k.esperado)}` : `${formatCurrency(k.retornos)} de retorno`}</span>
+          <span>${aberto ? `${k.resultado < -0.005 ? 'prejuízo' : 'lucro'} ${formatCurrency(Math.abs(k.resultado))}` : textoDuracao(k.duracaoMeses)}</span>
+        </span>
+      </span>
+      <i class="fas fa-chevron-right chev" aria-hidden="true"></i>
+    </button>`;
+}
+
+const ROTULO_FILTRO = { ANDAMENTO: 'Andamento', FINALIZADO: 'Finalizados', CANCELADO: 'Cancelados' };
+
+export function renderProjetos() {
+  const projetos = state.projetos || [];
+  const ativos = projetosPorSituacao('ANDAMENTO');
+  $('projCaixaTotal').textContent = formatCurrency(ativos.reduce((a, p) => a + p.caixa, 0));
+  $('projQtdAndamento').textContent = String(ativos.length);
+  const final = projetosPorSituacao('FINALIZADO').reduce((a, p) => a + kpisDe(p).resultado, 0);
+  $('projResultadoFinal').textContent = moedaComSinal(final);
+
+  document.querySelectorAll('[data-proj-filtro]').forEach(btn => {
+    const situacao = btn.dataset.projFiltro;
+    btn.setAttribute('aria-pressed', String(situacao === ui.projetoFiltro));
+    btn.textContent = `${ROTULO_FILTRO[situacao]} (${projetosPorSituacao(situacao).length})`;
+  });
+
+  const lista = $('projLista');
+  const doFiltro = projetosPorSituacao(ui.projetoFiltro);
+  if (!doFiltro.length) {
+    lista.innerHTML = emptyState('seedling', !projetos.length
+      ? 'Nenhum projeto ainda. Crie o primeiro em Novo projeto: uma plantação, uma criação, uma reforma para vender ou um CDI.'
+      : `Nenhum projeto ${SITUACOES[ui.projetoFiltro].toLowerCase()}.`);
+  } else {
+    const visiveis = ui.projetosExpandidos ? doFiltro : doFiltro.slice(0, PROJETOS_VISIVEIS);
+    lista.innerHTML = visiveis.map(projetoCardHtml).join('')
+      + verMaisHtml(doFiltro.length, PROJETOS_VISIVEIS, ui.projetosExpandidos, 'data-ver-projetos');
+    lista.querySelector('[data-ver-projetos]')?.addEventListener('click', () => {
+      ui.projetosExpandidos = !ui.projetosExpandidos;
+      renderProjetos();
+    });
+    lista.querySelectorAll('[data-projeto]').forEach(btn => {
+      btn.addEventListener('click', () => openProjetoDetalhe(btn.dataset.projeto));
+    });
+  }
+
+  renderListaCategorias($('projCatLista'), 'PROJETO');
+}
+
+export function openProjetoDetalhe(id) {
+  if (!getProjetoById(id)) return;
+  ui.currentProjetoId = id;
+  showTab('tabProjetoDetalhe');
+  renderProjetoDetalhe(id);
+}
+
+function kpiHtml(rotulo, valor, sub, icone) {
+  return `
+    <div class="report-card">
+      <div class="label"><i class="fas fa-${icone}" aria-hidden="true"></i> ${rotulo}</div>
+      <div class="value">${valor}</div>
+      <div class="prov-feito">${sub}</div>
+    </div>`;
+}
+
+export function renderProjetoDetalhe(id) {
+  const p = getProjetoById(id);
+  if (!p) return;
+  const k = kpisDe(p);
+  const aberto = p.situacao === 'ANDAMENTO';
+  const inicio = new Date(p.inicio + 'T00:00:00').toLocaleDateString('pt-BR');
+
+  $('projetoCabeca').innerHTML = `
+    <div class="reserve-head">
+      <span class="name"><span class="reserve-color" style="background:${p.cor}"></span>${escapeHtml(p.nome)}
+        <span class="goal-badge${aberto ? '' : ' reached'}">${SITUACOES[p.situacao].toLowerCase()}</span></span>
+      ${p.descricao ? `<span class="proj-desc">${escapeHtml(p.descricao)}</span>` : ''}
+      <span class="balance">${formatCurrency(p.caixa)}</span>
+      <span class="goal-meta"><span>no caixa, desde ${inicio}</span><span>${textoPrazo(p)}</span></span>
+    </div>`;
+
+  $('projetoAcoesMov').hidden = !aberto;
+  $('projetoFinalizar').hidden = !aberto;
+  $('projetoCancelar').hidden = !aberto;
+  $('projetoReabrir').hidden = aberto;
+  $('projetoKpisTitulo').textContent = aberto ? 'Indicadores até hoje' : `Resultado final (${SITUACOES[p.situacao].toLowerCase()})`;
+
+  const virada = k.virada
+    ? formatMonthShort(getFinancialCycle(new Date(k.virada)))
+    : k.saidas > 0 ? 'ainda não' : 'sem saídas';
+  const maior = k.custos[0];
+  $('projetoKpis').innerHTML = [
+    kpiHtml('Resultado', `<span class="val ${tomDe(k.resultado)}">${moedaComSinal(k.resultado)}</span>`,
+      k.rentabilidade !== null ? `${pctTexto(k.rentabilidade)} do aportado` : 'retornos menos saídas', 'scale-balanced'),
+    kpiHtml('Aportado', formatCurrency(k.aportado), k.retirado ? `${formatCurrency(k.retirado)} retirado` : 'nada retirado', 'piggy-bank'),
+    kpiHtml('Retornos', formatCurrency(k.retornos), `${k.qtdRetornos} ${k.qtdRetornos === 1 ? 'registro' : 'registros'}`, 'arrow-down'),
+    kpiHtml('Saídas', formatCurrency(k.saidas), maior ? `maior: ${escapeHtml(nomeCategoria(maior.categoryId))}` : 'nenhuma saída', 'arrow-up'),
+    kpiHtml('Duração', textoDuracao(k.duracaoMeses), k.prazoMeses !== null ? `previsto ${textoDuracao(k.prazoMeses)}` : 'sem prazo', 'hourglass-half'),
+    kpiHtml('Retorno por mês', formatCurrency(k.retornoMedioMes), 'média do período', 'chart-line'),
+    kpiHtml('Se pagou em', virada, 'ponto de virada', 'flag-checkered'),
+    k.esperado > 0
+      ? kpiHtml('Esperado', `${Math.round((k.retornos / k.esperado) * 100)}%`, `de ${formatCurrency(k.esperado)}`, 'bullseye')
+      : kpiHtml('Esperado', '—', 'sem retorno esperado', 'bullseye'),
+  ].join('');
+
+  const custos = $('projetoCustos');
+  if (!k.custos.length) {
+    custos.innerHTML = '<p class="prov-vazio">Nenhuma saída registrada.</p>';
+  } else {
+    const topo = k.custos[0].valor;
+    custos.innerHTML = k.custos.map(c => `
+      <div class="proj-custo">
+        <span class="prov-l1"><span class="desc">${escapeHtml(nomeCategoria(c.categoryId))}</span>
+          <span class="val">${formatCurrency(c.valor)}<span class="proj-pct">${Math.round((c.valor / k.saidas) * 100)}%</span></span></span>
+        <span class="goal-progress"><span class="bar" style="width:${(c.valor / topo) * 100}%;background:${corCategoria(c.categoryId)}"></span></span>
+      </div>`).join('');
+  }
+
+  const movs = movimentosDe(id).reverse();
+  const area = $('projetoMovs');
+  area.innerHTML = movs.length
+    ? movs.map(t => historyItemHtml(t, { semRotulo: true })).join('')
+    : emptyState('inbox', 'Nenhum lançamento ainda. Comece com um aporte.');
+  if (movs.length) wireHistoryItems(area);
 }

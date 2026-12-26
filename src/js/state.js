@@ -1,6 +1,6 @@
 import { api } from './api.js';
 
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 export const IS_DEMO = new URLSearchParams(location.search).has('demo');
 
 const STORAGE_KEY = IS_DEMO ? 'financeiro_data_demo' : 'financeiro_data';
@@ -52,6 +52,7 @@ export function defaultState() {
     cycleStartDay: 6,
     projecoes: projecoesVazias(),
     provisoes: [],
+    projetos: [],
   };
 }
 
@@ -101,12 +102,19 @@ function migrateToV5(parsed) {
   parsed.provisoes = [];
 }
 
+// v6: projetos (investimentos simples com caixa próprio). Só acrescenta a lista;
+// nenhum saldo muda.
+function migrateToV6(parsed) {
+  parsed.projetos = [];
+}
+
 export function migrateState(parsed) {
   const v = parsed.schemaVersion || 1;
   if (v < 2) migrateToV2(parsed);
   if (v < 3) migrateToV3(parsed);
   if (v < 4) migrateToV4(parsed);
   if (v < 5) migrateToV5(parsed);
+  if (v < 6) migrateToV6(parsed);
 
   const profile = parsed.profile || {};
   parsed.profile = {
@@ -122,6 +130,7 @@ export function migrateState(parsed) {
   const proj = parsed.projecoes || {};
   parsed.projecoes = { ciclos: proj.ciclos || {}, reservas: proj.reservas || {} };
   parsed.provisoes = Array.isArray(parsed.provisoes) ? parsed.provisoes : [];
+  parsed.projetos = Array.isArray(parsed.projetos) ? parsed.projetos : [];
   parsed.account = Number(parsed.account) || 0;
   parsed.cycleStartDay = parsed.cycleStartDay || 6;
   parsed.schemaVersion = SCHEMA_VERSION;

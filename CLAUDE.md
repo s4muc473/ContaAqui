@@ -50,7 +50,7 @@ o schema 3 removeu `budgets` e `entryPool`. Fora da conta existem apenas **reser
 
 ```
 state = {
-  schemaVersion: 5,
+  schemaVersion: 6,
   profile: { name, color },          // color vira --accent em runtime
   account: 0,                        // saldo disponível
   transactions: [],
@@ -62,6 +62,7 @@ state = {
     reservas: { reserveId: { 'AAAA-MM': { guardar, resgatar } } },
   },
   provisoes: [],                     // { id, tipo, nome, valor, dia, categoryId, inicio, fim, ativo, ... }
+  projetos: [],                      // { id, nome, cor, descricao, inicio, prazo, retornoEsperado, situacao, caixa, encerradoEm, kpisFinais }
 }
 ```
 
@@ -73,6 +74,10 @@ Tipos de transação e o que cada um faz com o dinheiro:
 | `EXPENSE` | − | — |
 | `ALLOCATION` (guardar) | − | + (`toId`) |
 | `RESERVE_RESCUE` (resgatar) | + | − (`fromId`) |
+| `PROJ_APORTE` | − (ou reserva `reservaId`) | caixa do projeto + |
+| `PROJ_RETORNO` | — | caixa do projeto + |
+| `PROJ_SAIDA` | — | caixa do projeto − |
+| `PROJ_RETIRADA` | + (ou reserva `reservaId`) | caixa do projeto − |
 
 `historicalAdjustment: true` entra em histórico, cards e gráficos, mas **nunca** toca
 saldo nenhum. Edição e exclusão ramificam nessa flag — preserve esse comportamento.
@@ -113,6 +118,7 @@ src/js/           módulos ES, carregados por src/js/main.js
 | `cycle.js` | ciclo financeiro e rótulos de mês |
 | `selectors.js` | derivações do state (agregados por ciclo, por categoria, progresso de meta) |
 | `provisoes.js` | derivações do provisionamento (agenda, situação de dívida, vencimentos do ciclo) |
+| `projetos.js` | derivações dos projetos (movimentos, KPIs, prazo, retorno previsto) |
 | `ui-state.js` | seleções de interface (mês, reserva aberta, item em edição) |
 | `actions.js` | **todas** as mutações de dinheiro |
 | `theme.js` | tema claro/escuro/automático do aparelho |
@@ -254,10 +260,31 @@ Do ciclo atual em diante, `provisionadoPorCiclo()` entra somado às projeções 
 linha prevista do fluxo mensal (`buildFlowSeries()`). O editor de projeções mostra o valor
 provisionado de cada ciclo para que nada seja contado duas vezes.
 
+## Projetos
+
+`state.projetos` são investimentos simples com caixa próprio (plantação, criação,
+reforma para vender, um CDI controlado à mão), sem taxa nem índice. `projeto.caixa` é
+saldo como o da conta: os quatro movimentos `PROJ_*` (tabela acima) mudam os dois lados
+junto com o push no log, por `efeitosMov()`/`conferir()` em `actions.js`, e editar ou
+excluir um movimento desfaz pelos mesmos efeitos. O movimento de reserva usa `reservaId`,
+**não** `toId`/`fromId`, para não entrar nas contas de guardar/resgatar nem ser apagado
+por `deleteReserve()`.
+
+Retorno e saída acontecem dentro do caixa: não aparecem no Histórico geral nem no fluxo
+mensal pessoal (só `ENTRY`/`EXPENSE` entram lá). Aporte e retirada aparecem no Histórico.
+Categorias com `escopo: 'PROJETO'` só existem no módulo; `getCategoriesByType()` as
+esconde do resto do app, e os seletores de projeto mostram as duas listas em grupos.
+
+KPIs (`calcularKpis()` em `projetos.js`) são derivados do log. Ao finalizar ou cancelar,
+`encerrarProjeto()` retira o que sobrou no caixa para a conta ou uma reserva e congela os
+KPIs em `kpisFinais`; projeto encerrado não aceita mudança em lançamento até ser
+reaberto. Só se exclui projeto sem lançamentos. O retorno esperado que falta entra no
+provisionado do mês do prazo.
+
 ## Telas
 
 `tabHome` (saldo da conta + ações rápidas + total guardado + fluxo mensal), `tabHistory`,
-`tabReserve` (lista de reservas), `tabProvisao` (vencimentos do ciclo, dívidas e recorrentes), `tabReserveDetail` (fora do menu: aberta ao clicar numa
+`tabReserve` (lista de reservas), `tabProvisao` (vencimentos do ciclo, dívidas e recorrentes), `tabProjetos` e `tabProjetoDetalhe` (fora do menu), `tabReserveDetail` (fora do menu: aberta ao clicar numa
 reserva), `tabReports`, `tabData`, `tabSettings`.
 
 Nova tela = `div.tab-content#tabX` no `index.html` + `<button data-tab="tabX">` no

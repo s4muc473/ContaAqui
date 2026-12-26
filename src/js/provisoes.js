@@ -4,6 +4,7 @@
 // segundo registro para manter em sincronia.
 import { state } from './state.js';
 import { cicloAtual, deslocarCiclo, dataNoCiclo } from './cycle.js';
+import { previstoProjetosPorCiclo } from './projetos.js';
 
 export const TIPOS_PROVISAO = {
   ENTRADA: { rotulo: 'Entrada prevista', plural: 'Entradas previstas', tx: 'ENTRY', acao: 'Receber', feito: 'Recebido' },
@@ -71,9 +72,15 @@ export function quitacaoPrevista(p) {
   return ciclos.length && ciclos.length < HORIZONTE ? ciclos[ciclos.length - 1] : null;
 }
 
-// Totais previstos por ciclo: { 'AAAA-MM': { entradas, saidas } }.
+// Totais previstos por ciclo: { 'AAAA-MM': { entradas, saidas } }. Inclui o
+// retorno esperado dos projetos em andamento, no mês do prazo.
 export function provisionadoPorCiclo(quantidade = 12) {
   const mapa = {};
+  const limite = deslocarCiclo(cicloAtual(), quantidade - 1);
+  for (const [ciclo, valor] of Object.entries(previstoProjetosPorCiclo())) {
+    if (ciclo > limite) continue;
+    mapa[ciclo] = { entradas: valor, saidas: 0 };
+  }
   for (const p of state.provisoes || []) {
     const lado = p.tipo === 'ENTRADA' ? 'entradas' : 'saidas';
     for (const [ciclo, valor] of Object.entries(agendaDe(p, quantidade))) {

@@ -13,6 +13,8 @@ import {
   renderSelectedMonthReport,
   renderReserveList,
   renderProvisoes,
+  renderProjetos,
+  renderProjetoDetalhe,
 } from './render.js';
 import {
   renderFlowChart,
@@ -28,6 +30,7 @@ import {
   setCycleDay,
   updateProfile,
   applyImportedState,
+  reabrirProjeto,
 } from './actions.js';
 import {
   openMoneyModal,
@@ -54,6 +57,15 @@ import {
   confirmProvisao,
   excluirProvisaoDoModal,
   confirmPagar,
+  openProjetoModal,
+  escolherPrazoProjeto,
+  confirmProjeto,
+  excluirProjetoDoModal,
+  openMovModal,
+  confirmMov,
+  aportarFalta,
+  openEncerrarModal,
+  confirmEncerrar,
 } from './modals.js';
 
 const TAB_HOOKS = {
@@ -68,6 +80,10 @@ const TAB_HOOKS = {
     if (ui.currentReserveId) renderReserveDetailChart(ui.currentReserveId);
   },
   tabProvisao: () => renderProvisoes(),
+  tabProjetos: () => renderProjetos(),
+  tabProjetoDetalhe: () => {
+    if (ui.currentProjetoId) renderProjetoDetalhe(ui.currentProjetoId);
+  },
   tabReports: () => {
     renderMonthFilter();
     renderSelectedMonthReport();
@@ -119,6 +135,50 @@ function wireHome() {
   on('savedRow', 'click', () => showTab('tabReserve'));
   on('projFluxoBtn', 'click', abrirProjecaoFluxo);
   on('newReserveBtn', 'click', () => openReserveModal(null));
+}
+
+function wireProjetos() {
+  on('novoProjetoBtn', 'click', () => openProjetoModal(null));
+  document.querySelectorAll('[data-proj-filtro]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      ui.projetoFiltro = btn.dataset.projFiltro;
+      ui.projetosExpandidos = false;
+      renderProjetos();
+    });
+  });
+  on('projCatCriar', 'click', () => {
+    const tipo = getDropdownValue('ddProjCatTipo') || 'EXPENSE';
+    if (createCategory($('projCatNome').value.trim(), tipo, 'PROJETO')) $('projCatNome').value = '';
+  });
+  on('projCatNome', 'keydown', e => { if (e.key === 'Enter') $('projCatCriar').click(); });
+
+  on('projetoVoltar', 'click', () => {
+    ui.currentProjetoId = null;
+    showTab('tabProjetos');
+  });
+  document.querySelectorAll('[data-mov]').forEach(btn => {
+    btn.addEventListener('click', () => openMovModal(btn.dataset.mov));
+  });
+  on('projetoEditar', 'click', () => openProjetoModal(ui.currentProjetoId));
+  on('projetoFinalizar', 'click', () => openEncerrarModal('FINALIZADO'));
+  on('projetoCancelar', 'click', () => openEncerrarModal('CANCELADO'));
+  on('projetoReabrir', 'click', () => reabrirProjeto(ui.currentProjetoId));
+
+  on('projCor', 'input', e => { $('projCorHex').textContent = e.target.value; });
+  document.querySelectorAll('[data-proj-prazo]').forEach(btn => {
+    btn.addEventListener('click', () => escolherPrazoProjeto(btn.dataset.projPrazo === 'sim'));
+  });
+  on('projModalCancelar', 'click', () => closeModal('modalProjeto'));
+  on('projModalSalvar', 'click', confirmProjeto);
+  on('projModalExcluir', 'click', excluirProjetoDoModal);
+
+  on('movCancelar', 'click', () => closeModal('modalProjMov'));
+  on('movConfirmar', 'click', confirmMov);
+  on('movValor', 'keydown', e => { if (e.key === 'Enter') confirmMov(); });
+  on('movFaltaAportar', 'click', aportarFalta);
+
+  on('encVoltar', 'click', () => closeModal('modalEncerrar'));
+  on('encConfirmar', 'click', confirmEncerrar);
 }
 
 function wireProvisoes() {
@@ -301,6 +361,14 @@ function wireDropdowns() {
   initDropdown('ddMesAddCategory', { placeholder: 'Sem categoria' });
   initDropdown('ddMoveReserve', { placeholder: 'Escolha a reserva' });
   initDropdown('ddProvCategoria', { placeholder: 'Sem categoria' });
+  initDropdown('ddMovCategoria', { placeholder: 'Sem categoria' });
+  initDropdown('ddMovConta', { placeholder: 'Escolha' });
+  initDropdown('ddEncDestino', { placeholder: 'Escolha' });
+  initDropdown('ddProjCatTipo', { placeholder: 'Tipo' });
+  setDropdownOptions('ddProjCatTipo', [
+    { value: 'EXPENSE', label: 'Saída' },
+    { value: 'ENTRY', label: 'Entrada' },
+  ], 'EXPENSE');
   initDropdown('ddCatType', { placeholder: 'Tipo' });
   setDropdownOptions('ddCatType', [
     { value: 'EXPENSE', label: 'Saída' },
@@ -335,6 +403,7 @@ export function wireEvents() {
   wireHeaderAndMenu();
   wireHome();
   wireProvisoes();
+  wireProjetos();
   wireReserveDetail();
   wireModals();
   wireFilters();

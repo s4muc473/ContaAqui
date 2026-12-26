@@ -1,4 +1,11 @@
 export const ui = {
+  projetoFiltro: 'ANDAMENTO',
+  projetosExpandidos: false,
+  currentProjetoId: null,
+  editingProjetoId: null,
+  projComPrazo: true,
+  movTipo: 'PROJ_APORTE',
+  encerrarSituacao: 'FINALIZADO',
   editingProvisaoId: null,
   provTipo: 'CONTA',
   provModo: 'PARCELAS',

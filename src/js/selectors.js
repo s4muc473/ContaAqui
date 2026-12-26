@@ -6,8 +6,9 @@ export function getCategoryById(id) {
   return state.categories.find(c => c.id === id) || null;
 }
 
+// Categorias do app. As de escopo PROJETO só aparecem no módulo de projetos.
 export function getCategoriesByType(type) {
-  return state.categories.filter(c => c.type === type);
+  return state.categories.filter(c => c.type === type && c.escopo !== 'PROJETO');
 }
 
 export function getReserveById(id) {

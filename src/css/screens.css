@@ -267,3 +267,40 @@ span.goal-progress,span.goal-progress .bar{display:block}
 /* Rótulos curtos nunca quebram: o espaço ao lado cede antes. */
 #tabProvisao .reserve-topo .section-title,.prov-resumo .label,.home-prov-topo .section-title{white-space:nowrap}
 #tabProvisao .reserve-topo > div{min-width:0}
+
+/* ---------- projetos ---------- */
+.proj-resumo{margin-top:0}
+.proj-resumo .label i{color:var(--accent)}
+.proj-filtro{margin:4px 0 12px}
+.proj-filtro button{white-space:nowrap;padding-left:6px;padding-right:6px;background:var(--sunk)}
+.proj-card .name .goal-badge{white-space:nowrap}
+.proj-linha1{display:flex;align-items:baseline;gap:8px;white-space:nowrap}
+.proj-rotulo{font-size:12px;color:var(--muted)}
+.proj-card .balance.val{font:700 17px/1.1 var(--mono)}
+.proj-desc{font-size:13px;color:var(--muted)}
+.proj-cats{margin-top:24px}
+
+.proj-botoes{display:flex;gap:8px;margin:4px 0 6px}
+.proj-botoes .mk-btn{flex:1;white-space:nowrap;min-height:var(--touch)}
+.proj-botoes .mk-btn[hidden]{display:none}
+
+/* Indicadores: dois por linha no celular, quatro no desktop. */
+.proj-kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.proj-kpis .report-card .label i{color:var(--accent)}
+.proj-kpis .value .val{font:inherit}
+
+.proj-custo{display:flex;flex-direction:column;gap:2px;padding:8px 0}
+.proj-custo .goal-progress{margin-top:4px}
+.proj-custo .val{font:700 13.5px/1.2 var(--mono);white-space:nowrap}
+.proj-pct{font:600 11px/1 var(--mono);color:var(--muted);margin-left:8px}
+
+.proj-falta{
+  margin-top:10px;padding:12px 14px;border-radius:var(--radius-sm);
+  background:var(--warn-soft);color:var(--warn);font-size:13px;font-weight:600;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+}
+.proj-falta[hidden]{display:none}
+#modalProjeto [data-proj-com-prazo][hidden],#txCatBloco[hidden],[data-mov-cat][hidden],[data-mov-conta][hidden],#encDestinoBloco[hidden]{display:none}
+#modalProjeto .modal-box div > .field-label:first-child,#modalProjMov .modal-box div > .field-label:first-child,
+#modalEncerrar .modal-box div > .field-label:first-child,#txEditFields div > .field-label:first-child{margin-top:16px}
+#projetoAcoesMov[hidden]{display:none}

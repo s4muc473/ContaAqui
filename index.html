@@ -93,6 +93,7 @@
         <button data-tab="tabHistory"><i class="fas fa-clock-rotate-left"></i> Histórico</button>
         <button data-tab="tabReserve"><i class="fas fa-piggy-bank"></i> Guardado</button>
         <button data-tab="tabProvisao"><i class="fas fa-calendar-check"></i> Provisionamento</button>
+        <button data-tab="tabProjetos"><i class="fas fa-seedling"></i> Projetos</button>
         <button data-tab="tabReports"><i class="fas fa-chart-line"></i> Fluxo Mensal</button>
         <button data-tab="tabData"><i class="fas fa-database"></i> Dados</button>
         <button data-tab="tabSettings"><i class="fas fa-gear"></i> Configurações</button>
@@ -198,6 +199,75 @@
 
       <h2 class="section-title plain">Entradas previstas e contas fixas</h2>
       <div id="provRecorrentes"></div>
+    </div>
+
+    <!-- PROJETOS -->
+    <div id="tabProjetos" class="tab-content">
+      <div class="reserve-topo">
+        <div>
+          <h2 class="section-title plain">Caixa dos projetos</h2>
+          <div class="saved-total-big" id="projCaixaTotal">R$ 0,00</div>
+        </div>
+        <button class="mk-btn pri" id="novoProjetoBtn"><i class="fas fa-plus" aria-hidden="true"></i> Novo projeto</button>
+      </div>
+
+      <div class="report-grid proj-resumo">
+        <div class="report-card">
+          <div class="label"><i class="fas fa-seedling" aria-hidden="true"></i> Em andamento</div>
+          <div class="value" id="projQtdAndamento">0</div>
+        </div>
+        <div class="report-card">
+          <div class="label"><i class="fas fa-flag-checkered" aria-hidden="true"></i> Resultado final</div>
+          <div class="value" id="projResultadoFinal">R$ 0,00</div>
+        </div>
+      </div>
+
+      <div class="tema-toggle proj-filtro" role="group" aria-label="Situação dos projetos">
+        <button type="button" data-proj-filtro="ANDAMENTO" aria-pressed="true">Andamento</button>
+        <button type="button" data-proj-filtro="FINALIZADO" aria-pressed="false">Finalizados</button>
+        <button type="button" data-proj-filtro="CANCELADO" aria-pressed="false">Cancelados</button>
+      </div>
+      <div id="projLista"></div>
+
+      <div class="config-block proj-cats">
+        <h4><i class="fas fa-tags" aria-hidden="true"></i> Categorias de projeto</h4>
+        <div class="desc">Só aparecem nos projetos. Nos lançamentos de projeto, as categorias do sistema também podem ser usadas.</div>
+        <div class="config-row cat-nova">
+          <input type="text" id="projCatNome" placeholder="Ex.: insumos, venda da safra" maxlength="30" aria-label="Nome da nova categoria de projeto">
+          <div class="dd" id="ddProjCatTipo"></div>
+          <button id="projCatCriar"><i class="fas fa-plus" aria-hidden="true"></i> Criar</button>
+        </div>
+        <div id="projCatLista"></div>
+      </div>
+    </div>
+
+    <!-- DETALHE DO PROJETO -->
+    <div id="tabProjetoDetalhe" class="tab-content">
+      <button class="back-btn" id="projetoVoltar"><i class="fas fa-arrow-left" aria-hidden="true"></i> Projetos</button>
+      <div id="projetoCabeca"></div>
+
+      <nav class="quick-actions" id="projetoAcoesMov" aria-label="Lançamentos do projeto">
+        <button data-mov="PROJ_APORTE"><span class="qa-icon save"><i class="fas fa-piggy-bank" aria-hidden="true"></i></span>Aportar</button>
+        <button data-mov="PROJ_RETORNO"><span class="qa-icon in"><i class="fas fa-arrow-down" aria-hidden="true"></i></span>Retorno</button>
+        <button data-mov="PROJ_SAIDA"><span class="qa-icon out"><i class="fas fa-arrow-up" aria-hidden="true"></i></span>Saída</button>
+        <button data-mov="PROJ_RETIRADA"><span class="qa-icon back"><i class="fas fa-hand-holding-dollar" aria-hidden="true"></i></span>Retirar</button>
+      </nav>
+
+      <div class="proj-botoes">
+        <button class="mk-btn sm" id="projetoEditar"><i class="fas fa-pen" aria-hidden="true"></i> Editar</button>
+        <button class="mk-btn sm" id="projetoFinalizar"><i class="fas fa-flag-checkered" aria-hidden="true"></i> Finalizar</button>
+        <button class="mk-btn sm" id="projetoCancelar"><i class="fas fa-ban" aria-hidden="true"></i> Cancelar</button>
+        <button class="mk-btn sm" id="projetoReabrir"><i class="fas fa-rotate-left" aria-hidden="true"></i> Reabrir</button>
+      </div>
+
+      <h3 class="section-title plain" id="projetoKpisTitulo">Indicadores</h3>
+      <div class="proj-kpis" id="projetoKpis"></div>
+
+      <h3 class="section-title plain">Saídas por categoria</h3>
+      <div id="projetoCustos"></div>
+
+      <h3 class="section-title plain">Lançamentos</h3>
+      <div id="projetoMovs"></div>
     </div>
 
     <!-- GUARDADO -->
@@ -419,6 +489,88 @@
       </div>
     </div>
 
+    <div class="modal-mask" id="modalProjeto">
+      <div class="modal-box">
+        <h3 id="projModalTitulo">Novo projeto</h3>
+        <label class="field-label" for="projNome">Nome</label>
+        <input type="text" id="projNome" placeholder="Ex.: plantação de milho, CDB do banco" maxlength="40">
+        <label class="field-label" for="projDescricao">Descrição (opcional)</label>
+        <input type="text" id="projDescricao" placeholder="Ex.: 2 hectares no sítio" maxlength="80">
+        <label class="field-label" for="projCor">Cor</label>
+        <div class="color-field">
+          <input type="color" id="projCor" value="#15803d">
+          <span class="color-hex" id="projCorHex">#15803d</span>
+        </div>
+        <label class="field-label" for="projInicio">Começou em</label>
+        <input type="date" id="projInicio">
+        <span class="field-label" id="projPrazoRotulo">Duração</span>
+        <div class="tema-toggle prov-seg" role="group" aria-labelledby="projPrazoRotulo">
+          <button type="button" data-proj-prazo="sim" aria-pressed="true">Com prazo</button>
+          <button type="button" data-proj-prazo="nao" aria-pressed="false">Sem prazo</button>
+        </div>
+        <div class="prov-par" data-proj-com-prazo>
+          <div>
+            <label class="field-label" for="projPrazo">Termina em</label>
+            <input type="month" id="projPrazo">
+          </div>
+          <div>
+            <label class="field-label" for="projEsperado">Retorno esperado</label>
+            <input type="number" id="projEsperado" placeholder="R$ 0,00" step="0.01" min="0" inputmode="decimal">
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button id="projModalCancelar">Cancelar</button>
+          <button id="projModalExcluir" class="danger"><i class="fas fa-trash" aria-hidden="true"></i> Excluir</button>
+          <button id="projModalSalvar" class="primary">Salvar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-mask" id="modalProjMov">
+      <div class="modal-box">
+        <h3 id="movTitulo">Aportar no projeto</h3>
+        <p class="modal-sub" id="movSub"></p>
+        <label class="field-label" for="movValor">Valor</label>
+        <input type="number" id="movValor" placeholder="R$ 0,00" step="0.01" min="0" inputmode="decimal">
+        <div class="proj-falta" id="movFalta" hidden>
+          <span id="movFaltaTexto"></span>
+          <button class="mk-btn sm pri" id="movFaltaAportar">Aportar o que falta</button>
+        </div>
+        <label class="field-label" for="movDescricao">Descrição</label>
+        <input type="text" id="movDescricao" maxlength="60">
+        <div data-mov-cat>
+          <span class="field-label" id="movCatRotulo">Categoria</span>
+          <div class="dd" id="ddMovCategoria"></div>
+        </div>
+        <div data-mov-conta>
+          <span class="field-label" id="movContaRotulo">Sai de</span>
+          <div class="dd" id="ddMovConta"></div>
+        </div>
+        <label class="field-label" for="movData">Data</label>
+        <input type="date" id="movData">
+        <div class="modal-actions">
+          <button id="movCancelar">Cancelar</button>
+          <button id="movConfirmar" class="primary">Confirmar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-mask" id="modalEncerrar">
+      <div class="modal-box">
+        <h3 id="encTitulo">Finalizar projeto</h3>
+        <p class="modal-sub" id="encSub"></p>
+        <div class="tx-detail" id="encResumo"></div>
+        <div id="encDestinoBloco">
+          <span class="field-label" id="encDestinoRotulo">O que sobrou no caixa vai para</span>
+          <div class="dd" id="ddEncDestino"></div>
+        </div>
+        <div class="modal-actions">
+          <button id="encVoltar">Voltar</button>
+          <button id="encConfirmar" class="primary">Finalizar</button>
+        </div>
+      </div>
+    </div>
+
     <div class="modal-mask" id="modalPagar">
       <div class="modal-box">
         <h3 id="pagarTitulo">Pagar</h3>
@@ -476,8 +628,10 @@
           <input type="number" id="txAmount" step="0.01" inputmode="decimal">
           <label class="field-label" for="txDesc">Descrição</label>
           <input type="text" id="txDesc">
-          <label class="field-label">Categoria</label>
-          <div class="dd" id="ddTxCategory"></div>
+          <div id="txCatBloco">
+            <label class="field-label">Categoria</label>
+            <div class="dd" id="ddTxCategory"></div>
+          </div>
           <label class="field-label" for="txDate">Data</label>
           <input type="date" id="txDate">
         </div>

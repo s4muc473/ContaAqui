@@ -1,11 +1,12 @@
 import { state } from './state.js';
-import { $, showToast, toISODateLocal, formatCurrency } from './utils.js';
+import { $, showToast, toISODateLocal, formatCurrency, escapeHtml } from './utils.js';
 import { formatMonthLabel, cicloAtual, ciclosAPartirDe } from './cycle.js';
 import { ui } from './ui-state.js';
 import { getCategoriesByType, getCategoryById, getReserveById } from './selectors.js';
 import { TIPOS_PROVISAO, getProvisaoById, itensDoCiclo, situacaoDivida, provisionadoPorCiclo } from './provisoes.js';
+import { TIPOS_MOV, getProjetoById, movimentosDe, getCategoriasProjeto, calcularKpis, textoDuracao, ehMovProjeto } from './projetos.js';
 import { setDropdownOptions, getDropdownValue, close as closeDropdown } from './dropdown.js';
-import { renderMesEditList } from './render.js';
+import { renderMesEditList, openProjetoDetalhe } from './render.js';
 import { showTab } from './nav.js';
 import {
   addEntry,
@@ -25,6 +26,11 @@ import {
   updateProvisao,
   deleteProvisao,
   pagarProvisao,
+  createProjeto,
+  updateProjeto,
+  deleteProjeto,
+  registrarMovProjeto,
+  encerrarProjeto,
 } from './actions.js';
 
 const TX_LABEL = {
@@ -32,6 +38,10 @@ const TX_LABEL = {
   EXPENSE: 'Saída',
   ALLOCATION: 'Guardado em reserva',
   RESERVE_RESCUE: 'Resgate de reserva',
+  PROJ_APORTE: 'Aporte no projeto',
+  PROJ_RETORNO: 'Retorno do projeto',
+  PROJ_SAIDA: 'Saída do projeto',
+  PROJ_RETIRADA: 'Retirada do projeto',
 };
 
 function openModal(id) {
@@ -118,15 +128,21 @@ export function openTxModal(txId, fromMesModal) {
   if (!t) return;
 
   ui.editingTxId = txId;
-  const editable = t.type === 'ENTRY' || t.type === 'EXPENSE';
+  const projeto = ehMovProjeto(t) ? getProjetoById(t.projetoId) : null;
+  const editable = t.type === 'ENTRY' || t.type === 'EXPENSE' || !!projeto;
+  const ladoCat = projeto ? TIPOS_MOV[t.type].lado : t.type;
   const cat = t.categoryId ? getCategoryById(t.categoryId) : null;
+  const lugar = projeto && !TIPOS_MOV[t.type].lado
+    ? (t.reservaId && getReserveById(t.reservaId)?.name) || 'Conta' : null;
 
   $('txTitle').textContent = TX_LABEL[t.type] || 'Transação';
   $('txDetail').innerHTML = `
     <div class="row"><span>Valor</span><span>${formatCurrency(t.amount)}</span></div>
     <div class="row"><span>Data</span><span>${new Date(t.date).toLocaleDateString('pt-BR')}</span></div>
-    ${cat ? `<div class="row"><span>Categoria</span><span>${cat.name}</span></div>` : ''}
-    ${t.label || t.budgetName ? `<div class="row"><span>Origem</span><span>${t.label || t.budgetName}</span></div>` : ''}
+    ${cat ? `<div class="row"><span>Categoria</span><span>${escapeHtml(cat.name)}</span></div>` : ''}
+    ${projeto ? `<div class="row"><span>Projeto</span><span>${escapeHtml(projeto.nome)}</span></div>` : ''}
+    ${lugar ? `<div class="row"><span>${t.type === 'PROJ_APORTE' ? 'Saiu de' : 'Foi para'}</span><span>${escapeHtml(lugar)}</span></div>` : ''}
+    ${!projeto && (t.label || t.budgetName) ? `<div class="row"><span>Origem</span><span>${escapeHtml(t.label || t.budgetName)}</span></div>` : ''}
     ${t.historicalAdjustment ? '<div class="row"><span>Tipo</span><span>Ajuste histórico</span></div>' : ''}`;
 
   $('txEditFields').hidden = !editable;
@@ -136,7 +152,11 @@ export function openTxModal(txId, fromMesModal) {
     $('txAmount').value = t.amount;
     $('txDesc').value = t.description || '';
     $('txDate').value = toISODateLocal(t.date);
-    setDropdownOptions('ddTxCategory', categoryOptions(t.type), t.categoryId || '');
+    // Aporte e retirada não têm categoria; retorno e saída usam as do projeto e as do sistema.
+    $('txCatBloco').hidden = !ladoCat;
+    if (ladoCat) {
+      setDropdownOptions('ddTxCategory', projeto ? categoriaProjetoOptions(ladoCat) : categoryOptions(t.type), t.categoryId || '');
+    }
   }
 
   $('modalTx').classList.toggle('top-modal', !!fromMesModal);
@@ -492,4 +512,188 @@ export function openPagarModal(id) {
 export function confirmPagar() {
   const ok = pagarProvisao(ui.pagarProvisaoId, parseFloat($('pagarValor').value), $('pagarData').value);
   if (ok) closeModal('modalPagar');
+}
+
+/* ---------- projetos ---------- */
+
+function aplicarPrazoProjeto() {
+  document.querySelectorAll('[data-proj-prazo]').forEach(b => {
+    b.setAttribute('aria-pressed', String((b.dataset.projPrazo === 'sim') === ui.projComPrazo));
+  });
+  document.querySelector('[data-proj-com-prazo]').hidden = !ui.projComPrazo;
+}
+
+export function escolherPrazoProjeto(comPrazo) {
+  ui.projComPrazo = comPrazo;
+  aplicarPrazoProjeto();
+}
+
+export function openProjetoModal(id = null) {
+  const p = id ? getProjetoById(id) : null;
+  ui.editingProjetoId = p ? p.id : null;
+  ui.projComPrazo = p ? !!p.prazo : true;
+
+  $('projModalTitulo').textContent = p ? 'Editar projeto' : 'Novo projeto';
+  $('projNome').value = p?.nome || '';
+  $('projDescricao').value = p?.descricao || '';
+  $('projCor').value = p?.cor || '#15803d';
+  $('projCorHex').textContent = $('projCor').value;
+  $('projInicio').value = p?.inicio || toISODateLocal(new Date());
+  $('projPrazo').value = p?.prazo || '';
+  $('projEsperado').value = p?.retornoEsperado || '';
+  // Excluir só aparece em projeto sem lançamentos; o resto se cancela.
+  $('projModalExcluir').hidden = !p || movimentosDe(p.id).length > 0;
+
+  aplicarPrazoProjeto();
+  openModal('modalProjeto');
+  $('projNome').focus();
+}
+
+export function confirmProjeto() {
+  const dados = {
+    nome: $('projNome').value,
+    descricao: $('projDescricao').value,
+    cor: $('projCor').value,
+    inicio: $('projInicio').value,
+    comPrazo: ui.projComPrazo,
+    prazo: $('projPrazo').value,
+    retornoEsperado: parseFloat($('projEsperado').value) || 0,
+  };
+  if (ui.editingProjetoId) {
+    if (updateProjeto(ui.editingProjetoId, dados)) closeModal('modalProjeto');
+    return;
+  }
+  const id = createProjeto(dados);
+  if (id) {
+    closeModal('modalProjeto');
+    openProjetoDetalhe(id);
+  }
+}
+
+export function excluirProjetoDoModal() {
+  const p = getProjetoById(ui.editingProjetoId);
+  if (!p || !confirm(`Excluir o projeto "${p.nome}"?`)) return;
+  if (deleteProjeto(p.id)) {
+    closeModal('modalProjeto');
+    showTab('tabProjetos');
+  }
+}
+
+function lugarOptions() {
+  return [
+    { value: 'conta', label: `Conta · ${formatCurrency(state.account)}` },
+    ...state.reserves.map(r => ({ value: r.id, label: `${r.name} · ${formatCurrency(r.currentBalance)}`, color: r.color })),
+  ];
+}
+
+// Categorias do projeto primeiro, depois as do sistema, em grupos.
+function categoriaProjetoOptions(lado) {
+  const op = c => ({ value: c.id, label: c.name, color: c.color });
+  return [
+    ...getCategoriasProjeto(lado).map(c => ({ ...op(c), group: 'Do projeto' })),
+    ...getCategoriesByType(lado).map(c => ({ ...op(c), group: 'Do sistema' })),
+  ];
+}
+
+const EXEMPLO_MOV = {
+  PROJ_APORTE: 'Ex.: aporte inicial',
+  PROJ_RETORNO: 'Ex.: venda de 20 sacas, rendimento do mês',
+  PROJ_SAIDA: 'Ex.: adubo, diária do trator',
+  PROJ_RETIRADA: 'Ex.: retirada do lucro',
+};
+
+export function openMovModal(tipo, valor) {
+  const p = getProjetoById(ui.currentProjetoId);
+  if (!p) return;
+  const def = TIPOS_MOV[tipo];
+  ui.movTipo = tipo;
+
+  $('movTitulo').textContent = def.titulo;
+  $('movSub').textContent = `${p.nome}: ${formatCurrency(p.caixa)} no caixa.`;
+  $('movValor').value = valor || '';
+  $('movDescricao').value = '';
+  $('movDescricao').placeholder = EXEMPLO_MOV[tipo];
+  $('movData').value = toISODateLocal(new Date());
+  $('movConfirmar').textContent = def.acao;
+  $('movFalta').hidden = true;
+
+  document.querySelector('[data-mov-cat]').hidden = !def.lado;
+  document.querySelector('[data-mov-conta]').hidden = !!def.lado;
+  if (def.lado) setDropdownOptions('ddMovCategoria', categoriaProjetoOptions(def.lado), '');
+  else {
+    $('movContaRotulo').textContent = def.conta;
+    setDropdownOptions('ddMovConta', lugarOptions(), 'conta');
+  }
+
+  openModal('modalProjMov');
+  $('movValor').focus();
+}
+
+export function confirmMov() {
+  const p = getProjetoById(ui.currentProjetoId);
+  if (!p) return;
+  const amount = parseFloat($('movValor').value);
+
+  // Saída maior que o caixa: em vez de só recusar, oferece aportar a diferença.
+  if (ui.movTipo === 'PROJ_SAIDA' && amount > p.caixa + 0.005) {
+    const falta = Math.round((amount - p.caixa) * 100) / 100;
+    $('movFaltaTexto').textContent = `O caixa tem ${formatCurrency(p.caixa)}. Faltam ${formatCurrency(falta)}.`;
+    $('movFaltaAportar').textContent = `Aportar ${formatCurrency(falta)}`;
+    $('movFaltaAportar').dataset.falta = String(falta);
+    $('movFalta').hidden = false;
+    return;
+  }
+
+  const conta = getDropdownValue('ddMovConta');
+  const ok = registrarMovProjeto({
+    projetoId: p.id,
+    type: ui.movTipo,
+    amount,
+    description: $('movDescricao').value.trim(),
+    categoryId: getDropdownValue('ddMovCategoria'),
+    dateStr: $('movData').value,
+    reservaId: conta && conta !== 'conta' ? conta : undefined,
+  });
+  if (ok) closeModal('modalProjMov');
+}
+
+export function aportarFalta() {
+  openMovModal('PROJ_APORTE', Number($('movFaltaAportar').dataset.falta));
+}
+
+export function openEncerrarModal(situacao) {
+  const p = getProjetoById(ui.currentProjetoId);
+  if (!p) return;
+  ui.encerrarSituacao = situacao;
+  const k = calcularKpis(p);
+  const finalizar = situacao === 'FINALIZADO';
+
+  $('encTitulo').textContent = finalizar ? `Finalizar ${p.nome}` : `Cancelar ${p.nome}`;
+  $('encSub').textContent = finalizar
+    ? 'Confira o resultado. Os indicadores ficam guardados como estão hoje, e dá para reabrir depois.'
+    : 'O projeto sai da lista ativa e fica separado dos finalizados. Dá para reabrir depois.';
+  const linha = (rotulo, valor) => `<div class="row"><span>${rotulo}</span><span>${valor}</span></div>`;
+  const sinal = v => (v < -0.005 ? '− ' : v > 0.005 ? '+ ' : '') + formatCurrency(Math.abs(v));
+  $('encResumo').innerHTML = [
+    linha('Aportado', formatCurrency(k.aportado)),
+    linha('Retornos', formatCurrency(k.retornos)),
+    linha('Saídas', formatCurrency(k.saidas)),
+    linha('Resultado', sinal(k.resultado) + (k.rentabilidade !== null
+      ? ` (${k.rentabilidade < 0 ? '−' : ''}${Math.abs(Math.round(k.rentabilidade * 100))}%)` : '')),
+    linha('Duração', textoDuracao(k.duracaoMeses)),
+    linha('No caixa agora', formatCurrency(p.caixa)),
+  ].join('');
+
+  $('encDestinoBloco').hidden = p.caixa <= 0.005;
+  setDropdownOptions('ddEncDestino', lugarOptions(), 'conta');
+  $('encConfirmar').textContent = finalizar ? 'Finalizar projeto' : 'Cancelar projeto';
+  $('encConfirmar').className = finalizar ? 'primary' : 'danger';
+  openModal('modalEncerrar');
+}
+
+export function confirmEncerrar() {
+  const destino = getDropdownValue('ddEncDestino');
+  const ok = encerrarProjeto(ui.currentProjetoId, ui.encerrarSituacao,
+    destino && destino !== 'conta' ? destino : undefined);
+  if (ok) closeModal('modalEncerrar');
 }

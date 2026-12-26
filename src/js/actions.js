@@ -2,6 +2,7 @@ import { state, setState, newGoal, migrateState, isValidState, saveState } from 
 import { $, generateId, formatCurrency, showToast, isVisible } from './utils.js';
 import { getFinancialCycle, formatMonthLabel, cicloAtual } from './cycle.js';
 import { TIPOS_PROVISAO, getProvisaoById, pagamentoNoCiclo, situacaoDivida, agendaDe } from './provisoes.js';
+import { TIPOS_MOV, ehMovProjeto, getProjetoById, movimentosDe, calcularKpis } from './projetos.js';
 import { getReserveById } from './selectors.js';
 import { ui } from './ui-state.js';
 import { renderAll, renderHistory, renderReports, renderMesEditList, renderSelectedMonthReport } from './render.js';
@@ -115,6 +116,8 @@ export function updateTransaction(txId, amount, description, categoryId, dateStr
   if (!amount || amount <= 0) { showToast('Valor inválido'); return false; }
   if (!dateStr) { showToast('Data inválida'); return false; }
 
+  if (ehMovProjeto(t)) return atualizarMovProjeto(t, amount, description, categoryId, dateStr);
+
   const diff = amount - t.amount;
   if (!t.historicalAdjustment) {
     if (t.type === 'ENTRY') {
@@ -142,6 +145,8 @@ export function updateTransaction(txId, amount, description, categoryId, dateStr
 export function deleteTransaction(transactionId) {
   const t = state.transactions.find(tx => tx.id === transactionId);
   if (!t) return;
+
+  if (ehMovProjeto(t)) { excluirMovProjeto(t); return; }
 
   if (!t.historicalAdjustment) {
     if (t.type === 'ENTRY') {
@@ -195,12 +200,17 @@ export function deleteReserve(reserveId) {
   showToast('Reserva excluída. O saldo voltou para a conta.');
 }
 
-export function createCategory(name, type) {
+// escopo 'PROJETO' cria uma categoria que só aparece no módulo de projetos.
+export function createCategory(name, type, escopo) {
   if (!name) { showToast('Digite o nome da categoria'); return false; }
+  const repetido = state.categories.some(c => c.type === type && (c.escopo || '') === (escopo || '')
+    && c.name.trim().toLowerCase() === name.trim().toLowerCase());
+  if (repetido) { showToast('Já existe uma categoria com esse nome.'); return false; }
   const palette = CATEGORY_COLORS[type] || CATEGORY_COLORS.EXPENSE;
   state.categories.push({
     id: 'cat-' + generateId(), name, type,
     color: palette[Math.floor(Math.random() * palette.length)],
+    ...(escopo ? { escopo } : {}),
   });
   renderAll();
   showToast('Categoria criada!');
@@ -215,7 +225,7 @@ export function renameCategory(categoryId, name) {
   const novo = (name || '').trim();
   if (!novo) { showToast('Digite o nome da categoria'); return false; }
   const repetido = state.categories.some(c => c.id !== categoryId && c.type === cat.type
-    && c.name.trim().toLowerCase() === novo.toLowerCase());
+    && (c.escopo || '') === (cat.escopo || '') && c.name.trim().toLowerCase() === novo.toLowerCase());
   if (repetido) { showToast('Já existe uma categoria com esse nome.'); return false; }
   if (novo === cat.name) return true;
   cat.name = novo;
@@ -390,4 +400,237 @@ export function pagarProvisao(id, amount, dateStr) {
   return TIPOS_PROVISAO[p.tipo].tx === 'ENTRY'
     ? addEntry(amount, descricao, p.categoryId, dateStr, extra)
     : addExpense(amount, descricao, p.categoryId, dateStr, extra);
+}
+
+/* ---------------- projetos ---------------- */
+// Cada projeto tem caixa próprio (`projeto.caixa`), que é saldo como o da conta
+// e o das reservas: todo movimento muda os dois lados junto com o push no log, e
+// toda reversão desfaz os dois. Aporte e retirada só mudam o dinheiro de lugar;
+// retorno e saída acontecem dentro do caixa e formam o resultado.
+
+// Onde está o dinheiro: a conta, uma reserva ou o caixa de um projeto.
+function lugar(tipo, id) {
+  if (tipo === 'reserva' && !getReserveById(id)) return { tipo: 'conta' };
+  return { tipo, id };
+}
+
+function saldoEm(l) {
+  if (l.tipo === 'conta') return state.account;
+  if (l.tipo === 'reserva') return getReserveById(l.id).currentBalance;
+  return getProjetoById(l.id)?.caixa || 0;
+}
+
+function mover(l, delta) {
+  if (l.tipo === 'conta') state.account += delta;
+  else if (l.tipo === 'reserva') getReserveById(l.id).currentBalance += delta;
+  else getProjetoById(l.id).caixa += delta;
+}
+
+function nomeDe(l) {
+  if (l.tipo === 'conta') return 'na conta';
+  if (l.tipo === 'reserva') return `em ${getReserveById(l.id).name}`;
+  return 'no caixa do projeto';
+}
+
+// [lugar, delta] de um movimento de projeto aplicado uma vez.
+function efeitosMov(t) {
+  const caixa = lugar('projeto', t.projetoId);
+  const fora = t.reservaId ? lugar('reserva', t.reservaId) : lugar('conta');
+  switch (t.type) {
+    case 'PROJ_APORTE': return [[fora, -t.amount], [caixa, t.amount]];
+    case 'PROJ_RETORNO': return [[caixa, t.amount]];
+    case 'PROJ_SAIDA': return [[caixa, -t.amount]];
+    case 'PROJ_RETIRADA': return [[caixa, -t.amount], [fora, t.amount]];
+    default: return [];
+  }
+}
+
+// Soma os deltas por lugar e confere que nenhum saldo fica negativo. Devolve a
+// mensagem de erro, ou null se puder aplicar.
+function conferir(efeitos) {
+  const porLugar = new Map();
+  for (const [l, delta] of efeitos) {
+    const chave = l.tipo + ':' + (l.id || '');
+    const atual = porLugar.get(chave) || { l, delta: 0 };
+    atual.delta += delta;
+    porLugar.set(chave, atual);
+  }
+  for (const { l, delta } of porLugar.values()) {
+    const saldo = saldoEm(l);
+    if (saldo + delta < -0.005) return `Saldo insuficiente ${nomeDe(l)}: ${formatCurrency(saldo)}.`;
+  }
+  return null;
+}
+
+function aplicar(efeitos, sinal = 1) {
+  for (const [l, delta] of efeitos) mover(l, delta * sinal);
+}
+
+const inverter = efeitos => efeitos.map(([l, d]) => [l, -d]);
+
+function projetoAberto(projetoId) {
+  const p = getProjetoById(projetoId);
+  if (!p) { showToast('Projeto não encontrado.'); return null; }
+  if (p.situacao !== 'ANDAMENTO') { showToast('Reabra o projeto para mudar os lançamentos dele.'); return null; }
+  return p;
+}
+
+export function registrarMovProjeto({ projetoId, type, amount, description, categoryId, dateStr, reservaId }) {
+  const p = projetoAberto(projetoId);
+  if (!p) return false;
+  if (!TIPOS_MOV[type]) return false;
+  if (!(amount > 0)) { showToast('Valor inválido'); return false; }
+
+  const t = {
+    id: generateId(), amount, date: dateFrom(dateStr), type,
+    description: description || TIPOS_MOV[type].descricao,
+    projetoId: p.id, label: p.nome,
+  };
+  if (TIPOS_MOV[type].lado && categoryId) t.categoryId = categoryId;
+  if (!TIPOS_MOV[type].lado && reservaId) t.reservaId = reservaId;
+
+  const efeitos = efeitosMov(t);
+  const erro = conferir(efeitos);
+  if (erro) { showToast(erro); return false; }
+  aplicar(efeitos);
+  state.transactions.push(t);
+  renderAll();
+  showToast(`${TIPOS_MOV[type].rotulo} de ${formatCurrency(amount)} registrado.`);
+  return true;
+}
+
+function atualizarMovProjeto(t, amount, description, categoryId, dateStr) {
+  if (!projetoAberto(t.projetoId)) return false;
+  if (!(amount > 0)) { showToast('Valor inválido'); return false; }
+  if (!dateStr) { showToast('Data inválida'); return false; }
+
+  const novo = { ...t, amount };
+  const efeitos = [...inverter(efeitosMov(t)), ...efeitosMov(novo)];
+  const erro = conferir(efeitos);
+  if (erro) { showToast(erro); return false; }
+  aplicar(efeitos);
+
+  t.amount = amount;
+  t.description = description || t.description;
+  if (TIPOS_MOV[t.type].lado) t.categoryId = categoryId || undefined;
+  const d = new Date(dateStr + 'T00:00:00');
+  const hora = new Date(t.date);
+  d.setHours(hora.getHours(), hora.getMinutes(), 0, 0);
+  t.date = d.toISOString();
+
+  renderAll();
+  showToast('Lançamento atualizado!');
+  return true;
+}
+
+function excluirMovProjeto(t) {
+  if (!projetoAberto(t.projetoId)) return false;
+  const efeitos = inverter(efeitosMov(t));
+  const erro = conferir(efeitos);
+  if (erro) {
+    showToast(t.type === 'PROJ_APORTE'
+      ? 'O caixa do projeto já usou esse dinheiro: registre uma retirada ou exclua as saídas antes.'
+      : erro);
+    return false;
+  }
+  aplicar(efeitos);
+  state.transactions = state.transactions.filter(x => x.id !== t.id);
+  renderAll();
+  showToast('Lançamento excluído. O saldo voltou para a origem.');
+  return true;
+}
+
+function validarProjeto(dados) {
+  const nome = (dados.nome || '').trim();
+  if (!nome) { showToast('Dê um nome ao projeto.'); return null; }
+  if (!dados.inicio) { showToast('Informe a data de início.'); return null; }
+  const p = {
+    nome,
+    cor: dados.cor || '#15803d',
+    descricao: (dados.descricao || '').trim(),
+    inicio: dados.inicio,
+    prazo: '',
+    retornoEsperado: 0,
+  };
+  if (dados.comPrazo) {
+    if (!dados.prazo) { showToast('Informe o mês do prazo, ou marque "Sem prazo".'); return null; }
+    if (dados.prazo < dados.inicio.slice(0, 7)) { showToast('O prazo não pode ser antes do início.'); return null; }
+    p.prazo = dados.prazo;
+    const esperado = Number(dados.retornoEsperado) || 0;
+    if (esperado < 0) { showToast('O retorno esperado não pode ser negativo.'); return null; }
+    p.retornoEsperado = esperado;
+  }
+  return p;
+}
+
+export function createProjeto(dados) {
+  const p = validarProjeto(dados);
+  if (!p) return null;
+  const projeto = { id: 'proj-' + generateId(), ...p, situacao: 'ANDAMENTO', caixa: 0, encerradoEm: null, kpisFinais: null };
+  state.projetos.push(projeto);
+  renderAll();
+  showToast('Projeto criado.');
+  return projeto.id;
+}
+
+export function updateProjeto(id, dados) {
+  const atual = getProjetoById(id);
+  if (!atual) return false;
+  const p = validarProjeto(dados);
+  if (!p) return false;
+  Object.assign(atual, p);
+  // Projeto encerrado guarda os KPIs do dia em que fechou; nome e prazo mudam
+  // a leitura deles, então recalcula com a mesma data.
+  if (atual.kpisFinais) atual.kpisFinais = calcularKpis(atual, new Date(atual.encerradoEm));
+  renderAll();
+  showToast('Projeto atualizado.');
+  return true;
+}
+
+// Só projeto sem movimentos é excluído; o que tem histórico se cancela.
+export function deleteProjeto(id) {
+  const p = getProjetoById(id);
+  if (!p) return false;
+  if (movimentosDe(id).length) { showToast('Este projeto tem lançamentos: cancele em vez de excluir.'); return false; }
+  state.projetos = state.projetos.filter(x => x.id !== id);
+  renderAll();
+  showToast('Projeto excluído.');
+  return true;
+}
+
+// Finaliza ou cancela. O que sobrou no caixa vai para a conta ou uma reserva
+// numa retirada, e os KPIs ficam congelados com a data de hoje.
+export function encerrarProjeto(id, situacao, destinoReservaId) {
+  const p = projetoAberto(id);
+  if (!p) return false;
+  if (situacao !== 'FINALIZADO' && situacao !== 'CANCELADO') return false;
+
+  if (p.caixa > 0.005) {
+    const t = {
+      id: generateId(), amount: Math.round(p.caixa * 100) / 100, date: new Date().toISOString(),
+      type: 'PROJ_RETIRADA', description: 'Saldo ao encerrar', projetoId: p.id, label: p.nome,
+    };
+    if (destinoReservaId) t.reservaId = destinoReservaId;
+    aplicar(efeitosMov(t));
+    state.transactions.push(t);
+  }
+
+  const agora = new Date();
+  p.situacao = situacao;
+  p.encerradoEm = agora.toISOString();
+  p.kpisFinais = calcularKpis(p, agora);
+  renderAll();
+  showToast(situacao === 'FINALIZADO' ? 'Projeto finalizado.' : 'Projeto cancelado.');
+  return true;
+}
+
+export function reabrirProjeto(id) {
+  const p = getProjetoById(id);
+  if (!p || p.situacao === 'ANDAMENTO') return false;
+  p.situacao = 'ANDAMENTO';
+  p.encerradoEm = null;
+  p.kpisFinais = null;
+  renderAll();
+  showToast('Projeto reaberto.');
+  return true;
 }

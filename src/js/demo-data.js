@@ -1441,6 +1441,8 @@ const DEMO = {
 
 import { migrateState } from './state.js';
 import { cicloAtual, deslocarCiclo } from './cycle.js';
+import { calcularKpis } from './projetos.js';
+import { toISODateLocal } from './utils.js';
 
 // Provisões de exemplo, relativas ao ciclo de hoje para o demo nunca envelhecer.
 function provisoesDeExemplo() {
@@ -1456,8 +1458,83 @@ function provisoesDeExemplo() {
   ];
 }
 
+// Projetos de exemplo: uma plantação finalizada, uma horta em andamento e um CDB
+// sem prazo. Os movimentos mexem na conta (aporte tira, retirada devolve), então
+// o saldo da conta é ajustado aqui para continuar batendo com o log.
+function projetosDeExemplo(demo) {
+  const diasAtras = n => {
+    const d = new Date();
+    d.setDate(d.getDate() - n);
+    d.setHours(12, 0, 0, 0);
+    return d;
+  };
+  const mesDe = d => toISODateLocal(d).slice(0, 7);
+  const emMeses = n => {
+    const d = new Date();
+    return mesDe(new Date(d.getFullYear(), d.getMonth() + n, 1));
+  };
+
+  const cat = (id, name, type, color) => ({ id, name, type, color, escopo: 'PROJETO' });
+  demo.categories.push(
+    cat('cat-proj-insumos', 'Insumos', 'EXPENSE', '#b45309'),
+    cat('cat-proj-mao', 'Mão de obra', 'EXPENSE', '#dc2626'),
+    cat('cat-proj-venda', 'Venda da produção', 'ENTRY', '#15803d'),
+    cat('cat-proj-rendimento', 'Rendimento', 'ENTRY', '#0d9488'),
+  );
+
+  const projetos = [
+    { id: 'proj-milho', nome: 'Plantação de milho', cor: '#ca8a04', descricao: '2 hectares no sítio',
+      inicio: toISODateLocal(diasAtras(240)), prazo: mesDe(diasAtras(30)), retornoEsperado: 1500 },
+    { id: 'proj-horta', nome: 'Horta para a feira', cor: '#15803d', descricao: 'Alface, couve e cheiro-verde',
+      inicio: toISODateLocal(diasAtras(75)), prazo: emMeses(4), retornoEsperado: 900 },
+    { id: 'proj-cdb', nome: 'CDB do banco', cor: '#0369a1', descricao: '100% do CDI, liquidez diária',
+      inicio: toISODateLocal(diasAtras(120)), prazo: '', retornoEsperado: 0 },
+  ].map(p => ({ ...p, situacao: 'ANDAMENTO', caixa: 0, encerradoEm: null, kpisFinais: null }));
+
+  let n = 0;
+  const mov = (projetoId, type, amount, dias, description, categoryId) => ({
+    id: `demo-proj-${++n}`, projetoId, type, amount, date: diasAtras(dias).toISOString(), description,
+    label: projetos.find(p => p.id === projetoId).nome, ...(categoryId ? { categoryId } : {}),
+  });
+  const movs = [
+    mov('proj-milho', 'PROJ_APORTE', 600, 238, 'Aporte inicial'),
+    mov('proj-milho', 'PROJ_SAIDA', 250, 236, 'Semente e adubo', 'cat-proj-insumos'),
+    mov('proj-milho', 'PROJ_SAIDA', 180, 200, 'Diárias da capina', 'cat-proj-mao'),
+    mov('proj-milho', 'PROJ_SAIDA', 120, 150, 'Frete da colheita', 'cat-25pn1r99muvxf68p'),
+    mov('proj-milho', 'PROJ_RETORNO', 700, 60, 'Venda de 20 sacas', 'cat-proj-venda'),
+    mov('proj-milho', 'PROJ_RETORNO', 650, 35, 'Venda do restante', 'cat-proj-venda'),
+    mov('proj-milho', 'PROJ_RETIRADA', 1400, 30, 'Saldo ao encerrar'),
+    mov('proj-horta', 'PROJ_APORTE', 300, 74, 'Aporte inicial'),
+    mov('proj-horta', 'PROJ_SAIDA', 120, 70, 'Mudas e esterco', 'cat-proj-insumos'),
+    mov('proj-horta', 'PROJ_SAIDA', 60, 40, 'Ajuda na colheita', 'cat-proj-mao'),
+    mov('proj-horta', 'PROJ_RETORNO', 90, 21, 'Feira de sábado', 'cat-proj-venda'),
+    mov('proj-horta', 'PROJ_RETORNO', 75, 7, 'Feira de sábado', 'cat-proj-venda'),
+    mov('proj-cdb', 'PROJ_APORTE', 400, 119, 'Aplicação'),
+    mov('proj-cdb', 'PROJ_RETORNO', 4.1, 90, 'Rendimento do mês', 'cat-proj-rendimento'),
+    mov('proj-cdb', 'PROJ_RETORNO', 4.3, 60, 'Rendimento do mês', 'cat-proj-rendimento'),
+    mov('proj-cdb', 'PROJ_RETORNO', 4.2, 30, 'Rendimento do mês', 'cat-proj-rendimento'),
+  ];
+
+  const efeito = { PROJ_APORTE: [1, -1], PROJ_RETORNO: [1, 0], PROJ_SAIDA: [-1, 0], PROJ_RETIRADA: [-1, 1] };
+  for (const t of movs) {
+    const [caixa, conta] = efeito[t.type];
+    projetos.find(p => p.id === t.projetoId).caixa += caixa * t.amount;
+    demo.account += conta * t.amount;
+  }
+  demo.transactions.push(...movs);
+
+  const milho = projetos[0];
+  milho.caixa = Math.round(milho.caixa * 100) / 100;
+  milho.situacao = 'FINALIZADO';
+  milho.encerradoEm = diasAtras(30).toISOString();
+  milho.kpisFinais = calcularKpis(milho, diasAtras(30), demo.transactions);
+  projetos.forEach(p => { p.caixa = Math.round(p.caixa * 100) / 100; });
+  demo.projetos = projetos;
+}
+
 export function buildDemoState() {
   const demo = migrateState(structuredClone(DEMO));
   demo.provisoes = provisoesDeExemplo();
+  projetosDeExemplo(demo);
   return demo;
 }
