@@ -283,3 +283,21 @@ span.goal-progress,span.goal-progress .bar{display:block}
 #modalProjeto .modal-box div > .field-label:first-child,#modalProjMov .modal-box div > .field-label:first-child,
 #modalEncerrar .modal-box div > .field-label:first-child,#txEditFields div > .field-label:first-child{margin-top:16px}
 #projetoAcoesMov[hidden]{display:none}
+
+/* ---------- API ---------- */
+.acesso-excluir[hidden],#acessoUsosBloco[hidden]{display:none}
+.acesso-excluir,#acessoUsosBloco{margin-top:18px}
+.atraso{color:var(--danger);font-weight:600}
+.modulo-linha{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0}
+.modulo-nome{font-size:14px;font-weight:600;white-space:nowrap}
+.sim-nao{flex:0 0 auto}
+.sim-nao button{min-width:64px}
+.acesso-nota{margin:6px 0 0}
+.uso-linha{display:flex;justify-content:space-between;gap:12px;padding:8px 0;font-size:13px}
+.uso-linha .desc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.uso-linha .history-date{white-space:nowrap;flex-shrink:0}
+/* Token e comandos: texto para copiar, então pode quebrar dentro da própria caixa. */
+.segredo{display:flex;align-items:center;gap:8px;background:var(--sunk);border-radius:var(--radius-sm);padding:6px 6px 6px 12px;margin-bottom:6px}
+.segredo code{flex:1;min-width:0;font:500 12.5px/1.5 var(--mono);word-break:break-all;user-select:all}
+.segredo .icon-btn{background:var(--surface)}
+.guia-texto{margin-top:12px}

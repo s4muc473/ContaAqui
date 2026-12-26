@@ -134,6 +134,7 @@ src/js/           módulos ES, carregados por src/js/main.js
 | `demo-data.js` | dados de exemplo do `?demo=1` |
 | `api.js` | cliente HTTP da API |
 | `auth-ui.js` | tela de login / criação de acesso |
+| `api-ui.js` | aba API: acessos de API (criar, permissões, revogar, token mostrado uma vez) |
 | `main.js` | `init()` |
 
 ## Backend
@@ -306,7 +307,7 @@ provisionado do mês do prazo.
 
 `tabHome` (saldo da conta + ações rápidas + total guardado + fluxo mensal), `tabHistory`,
 `tabReserve` (lista de reservas), `tabProvisao` (vencimentos do ciclo, dívidas e recorrentes), `tabProjetos` e `tabProjetoDetalhe` (fora do menu), `tabReserveDetail` (fora do menu: aberta ao clicar numa
-reserva), `tabReports`, `tabData`, `tabSettings`.
+reserva), `tabReports`, `tabApi`, `tabData`, `tabSettings`.
 
 Nova tela = `div.tab-content#tabX` no `index.html` + `<button data-tab="tabX">` no
 `.menu-panel` + entrada em `TAB_HOOKS` (`events.js`).

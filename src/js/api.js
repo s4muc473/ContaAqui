@@ -34,3 +34,12 @@ export const api = {
   lerState: () => pedir('GET', '/api/state'),
   gravarState: (data, version) => pedir('PUT', '/api/state', { data, version }),
 };
+
+// Acessos de API (aba API). Só funcionam com a sessão do navegador.
+export const acessosApi = {
+  listar: () => pedir('GET', '/api/acessos'),
+  criar: dados => pedir('POST', '/api/acessos', dados),
+  editar: (id, dados) => pedir('PATCH', `/api/acessos/${encodeURIComponent(id)}`, dados),
+  revogar: id => pedir('DELETE', `/api/acessos/${encodeURIComponent(id)}`),
+  usos: id => pedir('GET', `/api/acessos/${encodeURIComponent(id)}/usos`),
+};

@@ -1,3 +1,4 @@
+import { renderApi, wireApi } from './api-ui.js';
 import { state, gravarNoServidor, limparDadosLocais } from './state.js';
 import { api } from './api.js';
 import { instalarApp } from './pwa.js';
@@ -69,6 +70,7 @@ import {
 } from './modals.js';
 
 const TAB_HOOKS = {
+  tabApi: () => renderApi(),
   tabHome: () => renderFlowChart(),
   tabHistory: () => renderHistory(),
   tabReserve: () => {
@@ -384,6 +386,7 @@ function wireDropdowns() {
 
 export function wireEvents() {
   setTabHooks(TAB_HOOKS);
+  wireApi();
 
   on('temaBtn', 'click', alternarTema);
   document.querySelectorAll('[data-tema-opcao]').forEach(btn => {

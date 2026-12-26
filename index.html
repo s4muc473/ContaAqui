@@ -95,6 +95,7 @@
         <button data-tab="tabProvisao"><i class="fas fa-calendar-check"></i> Provisionamento</button>
         <button data-tab="tabProjetos"><i class="fas fa-seedling"></i> Projetos</button>
         <button data-tab="tabReports"><i class="fas fa-chart-line"></i> Fluxo Mensal</button>
+        <button data-tab="tabApi"><i class="fas fa-plug"></i> API</button>
         <button data-tab="tabData"><i class="fas fa-database"></i> Dados</button>
         <button data-tab="tabSettings"><i class="fas fa-gear"></i> Configurações</button>
       </div>
@@ -265,6 +266,35 @@
         <button class="mk-btn block" id="projetoReabrir"><i class="fas fa-rotate-left" aria-hidden="true"></i> Reabrir projeto</button>
         <button class="link-perigo" id="projetoCancelar">Cancelar projeto</button>
       </div>
+    </div>
+
+    <!-- API -->
+    <div id="tabApi" class="tab-content">
+      <div class="resumo">
+        <div class="resumo-principal">
+          <span class="account-label"><i class="fas fa-plug" aria-hidden="true"></i> Acessos ativos</span>
+          <div class="account-balance" id="apiQtd">0</div>
+        </div>
+        <div class="resumo-acoes">
+          <button class="icon-btn" id="apiGuiaBtn" aria-label="Como conectar um agente" title="Como conectar um agente"><i class="fas fa-circle-question" aria-hidden="true"></i></button>
+          <button class="icon-btn pri" id="novoAcessoBtn" aria-label="Novo acesso" title="Novo acesso"><i class="fas fa-plus" aria-hidden="true"></i></button>
+        </div>
+      </div>
+      <div class="resumo-itens">
+        <div class="resumo-item">
+          <span class="resumo-rotulo">Leitura e escrita</span>
+          <span class="resumo-valor" id="apiQtdEscrita">0</span>
+        </div>
+        <div class="resumo-item">
+          <span class="resumo-rotulo">Só leitura</span>
+          <span class="resumo-valor" id="apiQtdLeitura">0</span>
+        </div>
+      </div>
+
+      <div class="lista-topo">
+        <h2 class="section-title plain">Acessos</h2>
+      </div>
+      <div id="apiLista"></div>
     </div>
 
     <!-- GUARDADO -->
@@ -519,6 +549,76 @@
           <button id="projModalCancelar">Cancelar</button>
           <button id="projModalExcluir" class="danger"><i class="fas fa-trash" aria-hidden="true"></i> Excluir</button>
           <button id="projModalSalvar" class="primary">Salvar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-mask" id="modalAcesso">
+      <div class="modal-box">
+        <h3 id="acessoTitulo">Novo acesso</h3>
+        <label class="field-label" for="acessoNome">Nome</label>
+        <input type="text" id="acessoNome" placeholder="Ex.: Claude Code do notebook" maxlength="40">
+        <span class="field-label" id="acessoPermRotulo">Permissão</span>
+        <div class="tema-toggle prov-seg" role="group" aria-labelledby="acessoPermRotulo">
+          <button type="button" data-acesso-perm="leitura" aria-pressed="true">Só leitura</button>
+          <button type="button" data-acesso-perm="escrita" aria-pressed="false">Leitura e escrita</button>
+        </div>
+        <div class="acesso-excluir" id="acessoExcluir" hidden>
+          <span class="field-label">Pode excluir em</span>
+          <p class="modal-sub">Criar e editar ficam liberados. Aqui você decide onde o agente também pode apagar.</p>
+          <div id="acessoModulos"></div>
+        </div>
+        <label class="field-label" for="acessoValidade">Vale até</label>
+        <input type="date" id="acessoValidade">
+        <p class="modal-sub acesso-nota">No dia seguinte o acesso é apagado sozinho. Máximo de um ano.</p>
+        <div id="acessoUsosBloco" hidden>
+          <span class="field-label">Últimos usos</span>
+          <div id="acessoUsos"></div>
+        </div>
+        <div class="modal-actions">
+          <button id="acessoCancelar">Cancelar</button>
+          <button id="acessoRevogar" class="danger"><i class="fas fa-ban" aria-hidden="true"></i> Revogar</button>
+          <button id="acessoSalvar" class="primary">Criar acesso</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-mask" id="modalToken">
+      <div class="modal-box">
+        <h3><i class="fas fa-key" aria-hidden="true"></i> Acesso criado</h3>
+        <p class="modal-sub">Copie o token agora: por segurança, ele não aparece de novo. Se perder, revogue e crie outro.</p>
+        <div class="segredo">
+          <code id="tokenValor"></code>
+          <button class="icon-btn" data-copiar="tokenValor" aria-label="Copiar token" title="Copiar token"><i class="fas fa-copy" aria-hidden="true"></i></button>
+        </div>
+        <span class="field-label">Conectar no Claude Code</span>
+        <div class="segredo">
+          <code id="tokenComando"></code>
+          <button class="icon-btn" data-copiar="tokenComando" aria-label="Copiar comando" title="Copiar comando"><i class="fas fa-copy" aria-hidden="true"></i></button>
+        </div>
+        <div class="modal-actions">
+          <button id="tokenPronto" class="primary">Já copiei</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-mask" id="modalApiGuia">
+      <div class="modal-box">
+        <h3><i class="fas fa-circle-question" aria-hidden="true"></i> Como conectar</h3>
+        <p class="modal-sub">Crie um acesso no botão + e use o token dele. O token vai sempre no cabeçalho Authorization: Bearer, nunca no endereço.</p>
+        <span class="field-label">MCP, para agentes de IA</span>
+        <div class="segredo">
+          <code id="guiaMcp"></code>
+          <button class="icon-btn" data-copiar="guiaMcp" aria-label="Copiar endereço do MCP" title="Copiar"><i class="fas fa-copy" aria-hidden="true"></i></button>
+        </div>
+        <span class="field-label">API REST</span>
+        <div class="segredo">
+          <code id="guiaApi"></code>
+          <button class="icon-btn" data-copiar="guiaApi" aria-label="Copiar endereço da API" title="Copiar"><i class="fas fa-copy" aria-hidden="true"></i></button>
+        </div>
+        <p class="modal-sub guia-texto">No Claude Code, o comando pronto aparece quando você cria o acesso. Um GET no endereço da API lista todas as operações e quais o acesso pode usar.</p>
+        <div class="modal-actions">
+          <button id="guiaFechar" class="primary">Fechar</button>
         </div>
       </div>
     </div>
