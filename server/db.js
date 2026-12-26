@@ -36,10 +36,12 @@ async function ensureIndexes(db) {
   await Promise.all([
     db.collection('users').createIndex({ username: 1 }, { unique: true }),
     db.collection('states').createIndex({ userId: 1 }, { unique: true }),
+    db.collection('limites').createIndex({ expira: 1 }, { expireAfterSeconds: 0 }),
   ]);
 }
 
 const users = async () => (await getDb()).collection('users');
 const states = async () => (await getDb()).collection('states');
+const limites = async () => (await getDb()).collection('limites');
 
-module.exports = { getDb, users, states };
+module.exports = { getDb, users, states, limites };

@@ -144,6 +144,7 @@ src/js/           módulos ES, carregados por src/js/main.js
 | `server/auth.js` | bcrypt, JWT em cookie httpOnly e o middleware `exigirLogin` |
 | `server/routes/auth.js` | `/api/auth` — status, setup, login, logout, troca de senha |
 | `server/routes/state.js` | `/api/state` — lê e grava o state do usuário |
+| `server/limites.js` | freio de força bruta e limite por IP, contados no Mongo |
 
 Duas coleções, preparadas para vários usuários desde já:
 
@@ -170,6 +171,18 @@ importação automática assim, para migrar quem usava o app offline, e ela viro
 quando o app passou a ser multiusuário: num aparelho compartilhado, a conta nova herdava
 os dados de quem usou antes. Quem precisa trazer dados antigos usa a importação de
 arquivo na aba Dados, e o logout chama `limparDadosLocais()` para não deixar resíduo.
+
+### Proteção contra abuso
+
+Os limites ficam na coleção `limites` do Mongo (TTL em `expira`), **não** na memória:
+na Vercel cada requisição pode cair numa instância diferente, e um contador em memória
+não segurava nada. Login: 5 erros por usuário e 20 por IP em 15 min, com bloqueio que
+dobra a cada repetição; cadastro: 5 por IP por dia; troca de senha: 5 erros. O bloqueio
+é conferido **antes** do bcrypt, que é a parte cara. Usuário inexistente compara com
+`HASH_FALSO`, para o tempo de resposta não revelar quais contas existem. Toda a `/api`
+tem 300 chamadas por IP em 5 min (`limitarPorIp`), que falha aberto se o Mongo cair.
+Corpo de requisição: 4 MB só em `/api/state`, 64 KB no resto. `/api/health` responde só
+`ok`, e os cabeçalhos de segurança saem do Express e do `vercel.json`.
 
 ### Gravação e concorrência
 

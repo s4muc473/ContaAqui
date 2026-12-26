@@ -60,36 +60,9 @@ function exigirLogin(req, res, next) {
   next();
 }
 
-// Freio simples de força bruta. Em serverless vale por instância, então não é
-// uma barreira forte — é só para encarecer tentativas repetidas no mesmo processo.
-const tentativas = new Map();
-const JANELA_MS = 15 * 60 * 1000;
-const LIMITE = 10;
-
-function registrarTentativa(chave) {
-  const agora = Date.now();
-  const atual = tentativas.get(chave);
-  if (!atual || agora - atual.inicio > JANELA_MS) {
-    tentativas.set(chave, { inicio: agora, total: 1 });
-    return 1;
-  }
-  atual.total += 1;
-  return atual.total;
-}
-
-function limparTentativas(chave) {
-  tentativas.delete(chave);
-}
-
-function excedeuTentativas(chave) {
-  const atual = tentativas.get(chave);
-  if (!atual) return false;
-  if (Date.now() - atual.inicio > JANELA_MS) {
-    tentativas.delete(chave);
-    return false;
-  }
-  return atual.total >= LIMITE;
-}
+// Hash de uma senha qualquer, usado quando o usuário não existe: assim o login
+// leva o mesmo tempo nos dois casos e não revela quais usuários existem.
+const HASH_FALSO = bcrypt.hashSync('senha-que-nao-existe', ROUNDS);
 
 module.exports = {
   COOKIE_NAME,
@@ -99,7 +72,5 @@ module.exports = {
   limparToken,
   lerToken,
   exigirLogin,
-  registrarTentativa,
-  limparTentativas,
-  excedeuTentativas,
+  HASH_FALSO,
 };
