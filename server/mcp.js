@@ -69,10 +69,16 @@ async function responder(msg, req) {
 
 const router = express.Router();
 
-// Contra DNS rebinding (recomendação do protocolo): navegador de outro site não entra.
+// Contra DNS rebinding (recomendação do protocolo): página de outro site aberta no
+// navegador não entra. Os clientes do Claude (site, desktop e celular) podem mandar
+// Origin de claude.ai; o token continua obrigatório em toda chamada.
+const ORIGENS_CLAUDE = /^(?:[a-z0-9-]+\.)?claude\.(?:ai|com)$/;
 router.use((req, res, next) => {
   const origem = req.get('origin');
-  if (origem && new URL(origem).host !== req.get('host')) return res.status(403).json({ erro: 'Origem não permitida' });
+  if (!origem) return next();
+  let host;
+  try { host = new URL(origem).host; } catch { return res.status(403).json({ erro: 'Origem não permitida' }); }
+  if (host !== req.get('host') && !ORIGENS_CLAUDE.test(host)) return res.status(403).json({ erro: 'Origem não permitida' });
   next();
 });
 
