@@ -83,7 +83,8 @@ Nenhuma credencial fica no repositório: o `.env` está no `.gitignore`.
 - **Total guardado** somando todas as reservas
 - Entradas e saídas do ciclo atual
 - Gráfico de **fluxo mensal** (entradas x saídas), com linhas de **projeção** que você
-  edita mês a mês no botão "Projeções"
+  edita mês a mês no botão "Projeções". No celular aparecem o mês atual, os 4 anteriores e
+  os 4 seguintes; arraste para os lados para ver os demais
 
 ### 2. 🕐 Histórico
 Todas as transações, com filtro por tipo. Entradas em verde, saídas em vermelho.
@@ -100,7 +101,7 @@ a tela dela, com:
 Abaixo da lista ficam os gráficos de acompanhamento de metas e de crescimento x resgates
 de todas as reservas juntas.
 
-### 4. 📊 Fluxo Mensal
+### 4. 📊 Indicadores
 Relatório por ciclo: entradas x saídas, metas ativas, saldo de cada mês e os valores por
 categoria.
 

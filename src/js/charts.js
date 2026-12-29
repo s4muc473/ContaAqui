@@ -22,21 +22,27 @@ const PALETA_RANKING = [
   '#2563eb', '#ea580c', '#16a34a', '#9333ea', '#0891b2',
   '#db2777', '#ca8a04', '#475569', '#65a30d', '#b91c1c',
 ];
-const MAX_FATIAS = PALETA_RANKING.length;
 
-// Até 10 categorias cada uma tem cor própria; da 10ª em diante viram "Outras".
+// Todas as categorias aparecem, sem agrupar. Depois da paleta, cada cor nova anda o
+// ângulo áureo na roda de matizes, para vizinhas não ficarem parecidas.
+function corDoRanking(i) {
+  if (i < PALETA_RANKING.length) return PALETA_RANKING[i];
+  const n = i - PALETA_RANKING.length;
+  return hslParaHex((20 + n * 137.5) % 360, 0.45, n % 2 ? 0.3 : 0.42);
+}
+
+// Em hex porque readableInk() e a transparência das barras partem desse formato.
+function hslParaHex(h, s, l) {
+  const canal = n => {
+    const k = (n + h / 30) % 12;
+    const v = l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return Math.round(v * 255).toString(16).padStart(2, '0');
+  };
+  return `#${canal(0)}${canal(8)}${canal(4)}`;
+}
+
 function rankingColorido(totals) {
-  let lista = totals;
-  if (totals.length > MAX_FATIAS) {
-    const resto = totals.slice(MAX_FATIAS - 1);
-    lista = [...totals.slice(0, MAX_FATIAS - 1), {
-      id: '__outras__',
-      ids: resto.map(t => t.id),
-      name: `Outras (${resto.length})`,
-      total: resto.reduce((a, t) => a + t.total, 0),
-    }];
-  }
-  return lista.map((t, i) => ({ ...t, color: PALETA_RANKING[i] }));
+  return totals.map((t, i) => ({ ...t, color: corDoRanking(i) }));
 }
 // Cores de apoio vêm dos tokens do CSS, para acompanhar o tema claro/escuro.
 // Lidas na hora de desenhar; ao trocar o tema os gráficos são recriados.
@@ -262,11 +268,85 @@ export function renderAllCharts() {
   renderGrowthChart(data, labels);
 }
 
+// No celular o fluxo mostra o ciclo atual, os 4 anteriores e os 4 seguintes; o resto
+// aparece rolando para os lados. No desktop cabe tudo.
+const CICLOS_DE_CADA_LADO = 4;
+const CICLOS_VISIVEIS = CICLOS_DE_CADA_LADO * 2 + 1;
+const telaLarga = matchMedia('(min-width:1024px)');
+telaLarga.addEventListener('change', () => renderFlowChart());
+
+// O eixo de valores fica fora da área que rola: copia as marcas calculadas pelo Chart.js.
+const eixoFixo = {
+  id: 'eixoFixo',
+  afterLayout(chart) {
+    const { y } = chart.scales;
+    $('fluxoEixo').innerHTML = y.ticks
+      .map((t, i) => `<span style="top:${y.getPixelForTick(i)}px">${escapeHtml(String(t.label))}</span>`)
+      .join('');
+  },
+};
+
+// O Chart.js só respeita as bordas do canvas, que aqui é maior que a tela: segura o
+// balão dentro do trecho visível.
+const balaoVisivel = {
+  id: 'balaoVisivel',
+  beforeTooltipDraw(chart, { tooltip }) {
+    const rolagem = $('fluxoRolagem');
+    const min = rolagem.scrollLeft + 2;
+    const max = rolagem.scrollLeft + rolagem.clientWidth - tooltip.width - 2;
+    tooltip.x = Math.max(min, Math.min(tooltip.x, max));
+  },
+};
+
+function renderFluxoRolavel(canvas, serie, datasets) {
+  const rolagem = $('fluxoRolagem');
+  canvas.parentElement.style.width = `${(serie.length / CICLOS_VISIVEIS) * 100}%`;
+  rolagem.tabIndex = 0;
+
+  const opcoes = baseOptions({ legend: false });
+  opcoes.plugins.tooltip.caretSize = 0;
+  opcoes.plugins.tooltip.callbacks.title = itens => formatMonthLabel(serie[itens[0].dataIndex].name);
+  opcoes.scales.y.ticks.display = false;
+  opcoes.scales.x.offset = true;
+  opcoes.scales.x.ticks = { font: { size: 11 }, maxRotation: 0, autoSkip: false };
+
+  hideEmpty(canvas);
+  destroyChart(canvas.id);
+  const chart = new Chart(canvas.getContext('2d'), {
+    type: 'line',
+    // Mês e ano em duas linhas, para todos os rótulos caberem.
+    data: { labels: serie.map(d => formatMonthShort(d.name).split('/')), datasets },
+    options: opcoes,
+    plugins: [eixoFixo, balaoVisivel],
+  });
+  charts[canvas.id] = chart;
+
+  const legenda = $('fluxoLegenda');
+  legenda.innerHTML = datasets.map((d, i) => `<button type="button" data-serie="${i}" aria-pressed="true">
+    <i class="${d.borderDash ? 'prevista' : ''}" style="border-color:${d.borderColor}" aria-hidden="true"></i>${d.label}</button>`).join('');
+  legenda.querySelectorAll('button').forEach((btn, i) => btn.addEventListener('click', () => {
+    const mostrar = !chart.isDatasetVisible(i);
+    chart.setDatasetVisibility(i, mostrar);
+    btn.setAttribute('aria-pressed', mostrar);
+    chart.update();
+  }));
+
+  const atual = serie.findIndex(d => d.name >= cicloAtual());
+  const primeiro = (atual < 0 ? serie.length : atual) - CICLOS_DE_CADA_LADO;
+  rolagem.scrollLeft = Math.max(0, primeiro) * (rolagem.clientWidth / CICLOS_VISIVEIS);
+}
+
 export function renderFlowChart() {
   const canvas = $('homeChart');
   if (!canvas || !isVisible(canvas.closest('.tab-content'))) return;
 
+  canvas.parentElement.style.width = '';
+  $('fluxoRolagem').removeAttribute('tabindex');
+  $('fluxoEixo').innerHTML = '';
+  $('fluxoLegenda').innerHTML = '';
+
   const serie = buildFlowSeries();
+  $('fluxoRolagem').hidden = !serie.length;
   if (!serie.length) { showEmpty(canvas, 'Registre sua primeira entrada para ver o fluxo mensal.'); return; }
 
   const temProjecao = serie.some(d => d.projEntradas !== null || d.projSaidas !== null);
@@ -281,6 +361,10 @@ export function renderFlowChart() {
     );
   }
 
+  if (!telaLarga.matches && serie.length > CICLOS_VISIVEIS) {
+    renderFluxoRolavel(canvas, serie, datasets);
+    return;
+  }
   lineChart(canvas, serie.map(d => formatMonthShort(d.name)), datasets);
 }
 
@@ -478,7 +562,7 @@ function renderEvolucao(painel, aberta) {
   // de reserva como entrada.
   const completa = comVariacao(aberta.id === TOTAL_DO_TIPO
     ? buildMonthlyData().map(c => ({ name: c.name, total: tipo === 'ENTRY' ? c.entradas : c.gastos }))
-    : buildCategorySeries(aberta.ids || [aberta.id], tipo));
+    : buildCategorySeries([aberta.id], tipo));
 
   // No máximo 12 meses, para os rótulos caberem no celular. A janela termina no mês
   // mais recente, ou recua o bastante para incluir o mês selecionado.

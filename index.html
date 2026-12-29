@@ -94,7 +94,7 @@
         <button data-tab="tabReserve"><i class="fas fa-piggy-bank"></i> Guardado</button>
         <button data-tab="tabProvisao"><i class="fas fa-calendar-check"></i> Provisionamento</button>
         <button data-tab="tabProjetos"><i class="fas fa-seedling"></i> Projetos</button>
-        <button data-tab="tabReports"><i class="fas fa-chart-line"></i> Fluxo Mensal</button>
+        <button data-tab="tabReports"><i class="fas fa-chart-line"></i> Indicadores</button>
         <button data-tab="tabApi"><i class="fas fa-plug"></i> API</button>
         <button data-tab="tabData"><i class="fas fa-database"></i> Dados</button>
         <button data-tab="tabSettings"><i class="fas fa-gear"></i> Configurações</button>
@@ -149,7 +149,13 @@
           <i class="fas fa-chart-area"></i> Fluxo mensal
           <button class="chart-acao" id="projFluxoBtn"><i class="fas fa-sliders"></i> Projeções</button>
         </div>
-        <div class="chart-box"><canvas id="homeChart"></canvas></div>
+        <div class="fluxo-legenda" id="fluxoLegenda"></div>
+        <div class="chart-box fluxo-box">
+          <div class="fluxo-eixo" id="fluxoEixo" aria-hidden="true"></div>
+          <div class="fluxo-rolagem" id="fluxoRolagem" role="region" aria-label="Gráfico de fluxo mensal">
+            <div class="fluxo-trilho"><canvas id="homeChart"></canvas></div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -344,9 +350,9 @@
       <div id="reserveDetailHistory"></div>
     </div>
 
-    <!-- FLUXO MENSAL -->
+    <!-- INDICADORES -->
     <div id="tabReports" class="tab-content">
-      <h2 class="section-title plain">Fluxo mensal</h2>
+      <h2 class="section-title plain">Indicadores</h2>
       <div class="month-filter-row">
         <label class="sr-only" for="ddMonthFilter-btn">Mês</label>
         <div class="dd" id="ddMonthFilter"></div>

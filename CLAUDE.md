@@ -343,7 +343,8 @@ Nova tela = `div.tab-content#tabX` no `index.html` + `<button data-tab="tabX">` 
 - Nada de `<select>` nativo: use `initDropdown` / `setDropdownOptions` de `dropdown.js`.
   A lista é renderizada em `position:fixed` no `body` para não ser cortada por modais.
 - Gráficos vivem dentro de `.chart-box` (altura fixa) e usam `responsive: true` — não
-  dimensione canvas na mão nem crie scroll horizontal.
+  dimensione canvas na mão nem crie scroll horizontal. Única exceção: o fluxo do Início no
+  celular (`renderFluxoRolavel()`), que mostra 4 ciclos de cada lado do atual e rola o resto.
 - Valores em tela via `formatCurrency()` (Intl, BRL); datas via `toISODateLocal()`.
 - Feedback com `showToast(msg)` — não use `alert`.
 - `renderAll()` é o ponto de commit: chama `saveState()` e re-renderiza tudo.
